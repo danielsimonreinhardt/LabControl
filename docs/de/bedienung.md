@@ -421,14 +421,16 @@ Das HCS-3xxx hat keine Ausgangstaste, und jeder Befehl von LabControl sperrt sei
 | Leiste oben, Dashboard | Chip „Ⓗ“ orange, Kachel wie nicht verfügbar | normal |
 
 - **Beim Beenden** gibt LabControl jedes Netzteil genauso frei (1 V, 0 A, Ausgang EIN).
+- **Beim nächsten Start** schaltet LabControl ein Netzteil, das noch so dasteht (Ausgang EIN, 0 A), auf Ausgang
+  AUS (seit 1.0.5). Sonst läge beim ersten „Strom setzen“ sofort Spannung am Prüfling.
 - **Im Verbund** lässt sich die Handbedienung nur an dem Rechner umschalten, an dem das Netzteil steckt.
 
 **Chip „beim Verbinden EIN“ (seit 1.0.1):** Findet LabControl beim Start oder Wiederverbinden ein Netzteil mit
 Ausgang EIN **und Strombegrenzung über 0 A** vor, zeigt die Kachel einen gelben Chip; der Tooltip nennt die
 Sollwerte. LabControl schaltet dabei nichts. Der Chip verschwindet, sobald du das Netzteil über LabControl schaltest
 (Ausgang, Spannung, Strom, Speicherplatz, Handbedienung – auch aus einem Ablauf, über MCP oder vom Verbund-Partner)
-oder es Ausgang AUS meldet. Der Freigabezustand von oben (1 V, 0 A, Ausgang EIN) löst ihn nicht aus: mit 0 A
-liefert der Ausgang nichts. Der Verbund-Partner zeigt den Chip in seiner Kachel ebenfalls.
+oder es Ausgang AUS meldet. Der Freigabezustand von oben (1 V, 0 A, Ausgang EIN) löst ihn nicht aus, den schaltet
+LabControl beim Verbinden aus. Der Verbund-Partner zeigt den Chip in seiner Kachel ebenfalls.
 
 !!! warning "Ausgang ist nach der Freigabe eingeschaltet"
     Nach der Freigabe ist der Ausgang **ein**, nur durch 0 A begrenzt. Drehst du am Gerät den Strom auf, liegt

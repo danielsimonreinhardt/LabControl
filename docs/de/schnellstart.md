@@ -238,8 +238,8 @@ flowchart LR
 - **Je Rechner** (Unterordner mit dem Rechnernamen): Erfassungen, Berichte, Aufzeichnungen, Protokoll. Sie
   entstehen zuerst lokal und werden etwa eine Minute später verschoben; ein hängendes Netzlaufwerk hält die
   Bedienung so nie auf.
-- **Nicht erreichbar:** Alles bleibt lokal und wird nachgeschoben. Höchstens 200 MB warten lokal; darüber werden
-  die ältesten wartenden Dateien gelöscht (steht im Protokoll).
+- **Nicht erreichbar:** Alles bleibt lokal und wird nachgeschoben. Über 200 MB warnt LabControl am PC; am Pi
+  (SD-Karte) löscht es darüber die ältesten wartenden Dateien (steht im Protokoll).
 - **Anzeige:** Unter dem Feld steht, wohin gerade geschrieben wird und wie viele Dateien warten.
 - **Vorrang:** Die Umgebungsvariable `LABCONTROL_NETWORK_DIR` gilt vor dem Feld; das Feld ist dann gesperrt.
 - **Beispiele:** am PC ein Freigabepfad wie `\\<Server>\<Freigabe>\LABCONTROL`, am Pi ein eingehängter Ordner.

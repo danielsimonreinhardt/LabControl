@@ -25,7 +25,7 @@ flowchart LR
 | MHS-5200A (Funktionsgenerator, z. B. MHS-5225A) | USB (CH340) | automatisch mit Handshake | `fg:mhs5200a-COM7` | ja (MHS-5225A, mit Messung am Ausgang) |
 | Funktionsgenerator im UNI-T MSO1000HD-S | LAN (über das Oszilloskop) | automatisch mit dem Oszilloskop | `fg:<IP>:AWG1` | ja (MSO1154HD-S) |
 | PicoScope 2204A/2205A | USB | automatisch | `picoscope:…` | ja |
-| UNI-T MSO1000HD | LAN (SCPI) | IP-Adresse eintragen | `scpiscope:<IP>` | nein, nur Simulator |
+| UNI-T MSO1000HD | LAN (SCPI) | IP-Adresse eintragen | `scpiscope:<IP>` | ja (MSO1154HD-S) |
 | R&S RTB2002/RTB2004 | LAN (SCPI) | IP-Adresse eintragen | `scpiscope:<IP>` | ja (RTB2002) |
 | microHIL | USB (CDC, zwei Ports) | automatisch | `hil:…` | ja |
 | SEGGER J-Link | USB, J-Link Commander | in den Einstellungen einschalten | `jlink:…` | nein, nur nachgebildet |
@@ -107,6 +107,8 @@ stateDiagram-v2
 - Felder der Kachel gesperrt, oben in der Leiste steht „Handbedienung“. Fernsteuerung, Claude (MCP) und
   Testabläufe werden mit „Netzteil in Handbedienung“ abgelehnt.
 - Beim Zurückschalten sendet LabControl nichts. Nach dem Beenden ist jedes Netzteil sofort von Hand benutzbar.
+- Findet LabControl beim nächsten Start ein Netzteil noch in diesem Zustand vor (Ausgang EIN, 0 A), schaltet es
+  den Ausgang aus (seit 1.0.5). Sonst läge beim ersten „Strom setzen“ sofort Spannung am Prüfling.
 
 !!! warning "Handbedienung: kein ALLE AUS, keine Grenzwerte"
     ALLE AUS schaltet ein Netzteil in Handbedienung **nicht** ab, und die Sicherheitsgrenzen greifen nicht. Nach
@@ -295,11 +297,13 @@ flowchart LR
    (siehe [Automatisierung](automatisierung.md)).
 
 **Kachel:** Status, Gerät, Letzte Erfassung, Trennen, Kurve – kein Startknopf, bedient wird am Gerät selbst.
-Testablauf-Aktionen wie beim PicoScope gibt es noch nicht.
+In Testabläufen: **Scharf schalten** und **Auf Erfassung warten** (siehe
+[Testabläufe](testablaeufe.md#oszilloskop-scharf-schalten-und-auf-erfassung-warten)), über Claude (MCP)
+`acquire`, `arm` und `wait_capture`.
 
-!!! note "Nur gegen den Simulator geprüft"
-    Der Treiber folgt dem Programmierhandbuch und ist nur gegen ein nachgebildetes SCPI-Gerät geprüft. Offene
-    Annahmen (z. B. Vorzeichen des Offsets) stehen in `device-driver/unit_mso1000hd/README.md`.
+!!! note "Scharf schalten nur bis 50 ms/div"
+    Ab 100 ms/div arbeitet das Gerät im Scan-Betrieb und meldet nie „bereit“. Scharf schalten lehnt LabControl
+    dort mit Meldung ab; eine einfache Erfassung geht weiter. Am MSO1154HD-S geprüft.
 
 ## Oszilloskop R&S RTB2000 (SCPI im Netzwerk)
 

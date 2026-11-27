@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der Labor-Steuerungs-App. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach
 Semantic Versioning (`lab_gui/version.py`).
 
+## [Unveröffentlicht]
+
+### Dokumentation
+- **Neu: `ENTSCHEIDUNGEN.md`** mit allen getroffenen Entscheidungen PI-1 bis PI-95 (Wahl und Anmerkung), auf
+  die CHANGELOG und Code verweisen. Bisher standen sie nur im Entscheidungsboard.
+- **Nachgezogen:** Netzteil im Übergabezustand wird beim Start ausgeschaltet (1.0.5, `bedienung.md`,
+  `geraete.md`). Die 200-MB-Grenze löscht nur am Pi, am PC warnt sie (1.0.3). Ein nur lesbares Netzlaufwerk
+  liefert weiter Abläufe (1.0.3). UNI-T: am echten Gerät geprüft, Ablaufschritte „Scharf schalten“/„Auf Erfassung
+  warten“, scharf schalten nur bis 50 ms/div (1.0.3).
+
 ## [1.0.6] – 2026-11-27
 
 ### Behoben
