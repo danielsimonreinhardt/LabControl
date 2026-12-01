@@ -64,6 +64,7 @@ class Settings(QObject):
     simulation_mode_changed = Signal(bool)
     dark_mode_changed = Signal(bool)
     touch_mode_changed = Signal(bool)
+    display_sleep_changed = Signal(int)   # Minuten, 0 = nie (PI-98 a)
     dashboard_compact_changed = Signal(bool)
     language_changed = Signal(str)
     safety_limits_changed = Signal(dict)
@@ -138,6 +139,26 @@ class Settings(QObject):
         self._data["touch_mode"] = bool(enabled)
         self._save()
         self.touch_mode_changed.emit(bool(enabled))
+
+    @property
+    def display_sleep_min(self) -> int:
+        """Display-Schoner (Touch-Profil, PI-98 a): Minuten ohne Bedienung bis "Display aus", 0 = nie."""
+        from display_sleep import CHOICES_MIN, DEFAULT_MIN
+        value = self._data.get("display_sleep_min", DEFAULT_MIN)
+        return value if isinstance(value, int) and value in CHOICES_MIN else DEFAULT_MIN
+
+    def set_display_sleep_min(self, minutes: int) -> None:
+        if minutes == self.display_sleep_min:
+            return
+        self._data["display_sleep_min"] = int(minutes)
+        self._save()
+        self.display_sleep_changed.emit(int(minutes))
+
+    @property
+    def display_sleep_mode(self) -> str:
+        """"dpms" (Energiesparmodus, Standard) oder "black" (nur schwarzes Bild, PI-96 c) -- nur in settings.json."""
+        value = self._data.get("display_sleep_mode")
+        return value if value in ("dpms", "black") else "dpms"
 
     def set_dark_mode(self, enabled: bool) -> None:
         if enabled == self.dark_mode:

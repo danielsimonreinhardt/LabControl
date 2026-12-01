@@ -48,6 +48,7 @@ from can_bus.driver import (
     DEFAULT_BITRATE as CAN_DEFAULT_BITRATE,
     DEFAULT_SLCAN_SERIAL_BAUDRATE as CAN_DEFAULT_SLCAN_SERIAL_BAUDRATE,
 )
+from display_sleep import CHOICES_MIN as DISPLAY_SLEEP_CHOICES
 from help_dialog import HelpDialog
 from i18n import AVAILABLE_LANGUAGES, Translator, tr
 from icons import ICON_SIZE, IconButton
@@ -760,6 +761,7 @@ class SettingsTab(QWidget):
     simulation_mode_toggled = Signal(bool)
     dark_mode_toggled = Signal(bool)
     touch_mode_toggled = Signal(bool)
+    display_sleep_selected = Signal(int)   # Minuten, 0 = nie (PI-98 a)
     language_selected = Signal(str)
     network_dir_changed = Signal(str)   # Netzlaufwerk fuer Log und Betriebsdaten, leer = nur lokal
     safety_limit_changed = Signal(str, str, bool, float)  # device_id, field, enabled, value
@@ -839,6 +841,23 @@ class SettingsTab(QWidget):
         self._touch_checkbox.toggled.connect(self.touch_mode_toggled)
         layout.addWidget(self._touch_checkbox)
         self._touch_auto = False
+
+        # Display-Schoner (PI-98 a): nur im Touch-Profil sichtbar
+        self._display_sleep_row = QWidget()
+        sleep_layout = QHBoxLayout(self._display_sleep_row)
+        sleep_layout.setContentsMargins(0, 0, 0, 0)
+        self._display_sleep_label = QLabel()
+        sleep_layout.addWidget(self._display_sleep_label)
+        self._display_sleep_combo = QComboBox()
+        for minutes in DISPLAY_SLEEP_CHOICES:
+            self._display_sleep_combo.addItem("", minutes)
+        self._display_sleep_combo.currentIndexChanged.connect(
+            lambda index: self.display_sleep_selected.emit(self._display_sleep_combo.itemData(index))
+        )
+        sleep_layout.addWidget(self._display_sleep_combo)
+        sleep_layout.addStretch()
+        layout.addWidget(self._display_sleep_row)
+        self._display_sleep_row.setVisible(False)
 
         self._notify_checkbox = QCheckBox()
         self._notify_checkbox.toggled.connect(self.notifications_toggled)
@@ -1432,6 +1451,11 @@ class SettingsTab(QWidget):
         if self._touch_auto:
             touch_text += " " + tr("(automatisch)")
         self._touch_checkbox.setText(touch_text)
+        self._display_sleep_label.setText(tr("Display aus nach:"))
+        for index in range(self._display_sleep_combo.count()):
+            minutes = self._display_sleep_combo.itemData(index)
+            self._display_sleep_combo.setItemText(
+                index, tr("nie") if minutes == 0 else tr("{n} min", n=minutes))
         self._notify_checkbox.setText(tr("Desktop-Benachrichtigungen"))
         self._panel_colors_checkbox.setText(tr("Kachelfarben"))
         self._hide_offline_checkbox.setText(tr("Nicht verbundene Geräte ausblenden"))
@@ -1492,6 +1516,14 @@ class SettingsTab(QWidget):
         if automatic != self._touch_auto:
             self._touch_auto = automatic
             self._retranslate()
+
+    def set_display_sleep(self, minutes: int, visible: bool) -> None:
+        """Display-Schoner: gewaehlte Minuten; visible = Touch-Profil und am Rechner moeglich."""
+        index = self._display_sleep_combo.findData(minutes)
+        self._display_sleep_combo.blockSignals(True)
+        self._display_sleep_combo.setCurrentIndex(max(0, index))
+        self._display_sleep_combo.blockSignals(False)
+        self._display_sleep_row.setVisible(visible)
 
     def set_dark_mode(self, enabled: bool) -> None:
         self._dark_checkbox.blockSignals(True)

@@ -679,6 +679,11 @@ zeitfenster-begrenzten Ringpuffer der Live-Diagramme.
   vollem Namen. Solange das Häkchen nie gesetzt wurde, schaltet LabControl das
   Profil auf Bildschirmen bis 1024 × 600 von selbst ein. Das Abdocken des
   Dashboards gibt es im Touch-Profil nicht.
+- **Display aus nach** (nur Touch-Bedienung am Raspberry Pi): nach dieser
+  Zeit ohne Berührung geht das Display aus (Standard 10 min, „nie“ schaltet
+  es ab). Eine Berührung irgendwo weckt es; sie löst selbst nichts aus.
+  Während eines Testablaufs bleibt es an; Sicherheitsabschaltung, ALLE AUS,
+  Ende eines Ablaufs und eine Bestätigung, die auf dich wartet, wecken es.
 - **Desktop-Benachrichtigung bei Lauf-Ende/Fehler**: siehe Abschnitt 3.
 - **Individuelle Panel-Hintergrundfarben**: schaltet die Panel-Farbwahl
   im Reiter „Steuerung“ global ein/aus (siehe Abschnitt 1/2). Beim

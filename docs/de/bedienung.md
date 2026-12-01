@@ -299,6 +299,7 @@ Fünf Reiter; alles wird sofort übernommen und in `settings.json` gespeichert.
 | **Simulationsmodus** | nachgebildete Geräte zusätzlich zu echten, in `.exe` und Quellcode; oben steht dann **SIMULATION**, siehe [Schnellstart](schnellstart.md#simulationsmodus-einschalten) |
 | **Dark Mode** | dunkles Farbschema, sofort, ohne Neustart |
 | **Touch-Bedienung** | Touch-Modus ein/aus, siehe [Touch-Modus](#touch-modus); „(automatisch)“ = LabControl hat ihn selbst eingeschaltet |
+| **Display aus nach:** | nur im Touch-Modus am Pi: Display-Schoner, siehe [Touch-Modus](#touch-modus) |
 | **Desktop-Benachrichtigungen** | Meldung des Systems bei Lauf-Ende oder Fehler, auch bei Fenster im Hintergrund |
 | **Kachelfarben** | Farbwahl in den Kacheln ein/aus, siehe [Umbenennen und Farben](#umbenennen-und-farben) |
 | **Nicht verbundene Geräte ausblenden** | getrennte Geräte nicht als graue Kachel in der Übersicht zeigen; ihr Platz in der Anordnung bleibt erhalten |
@@ -457,6 +458,18 @@ Für kleine Touch-Displays, z. B. den Raspberry Pi mit 1024 × 600 Pixeln.
 | Testablauf | Ausführen-Ansicht statt Editor, siehe unten |
 | Verlauf | Zeitfenster über Tasten, Signale aus einer Liste zum Wischen |
 | Wischen | Listen, Tabellen und Seiten mit dem Finger verschieben |
+| Display-Schoner (nur Pi) | nach **Display aus nach:** (Standard 10 min) ohne Berührung geht das Display aus; eine Berührung irgendwo weckt es und löst selbst nichts aus |
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "Display an" as An
+  state "Display aus" as Aus
+  [*] --> An
+  An --> Aus: eingestellte Zeit ohne Berührung, kein Testablauf
+  Aus --> An: Berührung (löst nichts aus)
+  Aus --> An: Sicherheitsabschaltung, ALLE AUS, Ablaufende, Bestätigung nötig, Ablauf beginnt
+```
 
 ![Touch-Oberfläche: Testablauf ausführen mit Ablaufliste, Schritten und großem Start-Knopf](bilder/touch_testablauf.png)
 
