@@ -31,7 +31,12 @@ Semantic Versioning (`lab_gui/version.py`).
   - Einstellung und Texte
 
   Außerdem grün: `check_translations`, `check_touch_ui`, `check_control_tab`, `check_touch_focus`,
-  `check_verbund_v4`. Am Pi noch nicht ausprobiert.
+  `check_verbund_v4`.
+- Am Pi mit Hardware geprüft (Display mit USB-Touch „QDTECH MPI7002“ an HDMI-A-1):
+  - Das Display zeigt kurz „No signal“ und wird dann ganz dunkel.
+  - Eine Berührung an einer leeren Stelle weckt es, auch nach über einer Stunde Standby, ohne etwas auszulösen.
+  - Der Weg über `swayidle` (Berührung trifft das schwarze Bild nicht) weckt ebenfalls.
+  - Bis wieder ein Bild erscheint, vergehen etwa 2 s, so lange braucht der Monitor nach dem Energiesparmodus.
 
 ### Dokumentation
 - **Neu: `ENTSCHEIDUNGEN.md`** mit allen getroffenen Entscheidungen PI-1 bis PI-95 (Wahl und Anmerkung), auf
