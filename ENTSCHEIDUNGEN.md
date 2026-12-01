@@ -6,6 +6,15 @@ Option, „Anmerkung“ die Notiz dazu. Neue Entscheidungen kommen oben unter �
 
 ## Einzelentscheidungen
 
+### PI-98 – Display-Schoner: Einstellung und Standard (01.12.2026)
+- **Wahl a:** Standard **10 min**; Einstellungen → Allgemein, „Display aus nach“ mit Aus, 1, 2, 5, 10, 15, 30, 60 min (nur im Touch-Profil sichtbar).
+
+### PI-97 – Display-Schoner: Was hält das Display wach, was weckt es? (01.12.2026)
+- **Wahl a:** **Während eines Testablaufs bleibt es an.** Außerdem wecken es: Sicherheitsabschaltung, ALLE AUS, Ende eines Ablaufs und ein Ablaufschritt „Bestätigung“, der auf dich wartet.
+
+### PI-96 – Display-Schoner: Wie geht das Display aus? (01.12.2026)
+- **Wahl c:** Energiesparmodus (`wlopm`), das Display wird wirklich dunkel; vorher ein 10-s-Test am Display. Zeigt der Test, dass es nicht dunkel wird, zurück auf ein schwarzes Bild in LabControl (Licht bleibt an).
+
 ### PI-95 – Pi-Netzteile gesperrt, solange Claude (MCP) sie nutzt? (27.11.2026)
 - **Wahl a:** Für Claude keine Sperre am Pi: die Kachel bleibt dort bedienbar und zeigt nur „von Claude über Labor genutzt“. Das Lebenszeichen bleibt (fehlt es 3 s, gilt wie bisher „Aus bei Verbindungsverlust“). Gleiches Verhalten wie bei den Geräten am PC. Testabläufe sperren weiter.
 - **Anmerkung:** Hinweistext kürzen: nur "MCP"

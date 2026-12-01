@@ -4,7 +4,34 @@ Alle nennenswerten Änderungen an der Labor-Steuerungs-App. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach
 Semantic Versioning (`lab_gui/version.py`).
 
-## [Unveröffentlicht]
+## [1.0.7] – 2026-12-01
+
+### Neu
+- **Display-Schoner am Pi (PI-96 c, PI-97 a, PI-98 a).**
+  - **Abschalten:** Nach einstellbarer Zeit ohne Berührung geht das Display aus (**Einstellungen → Allgemein →
+    Display aus nach:**, Standard 10 min, „nie“ schaltet ihn ab). Die Zeile gibt es nur im Touch-Profil unter
+    Linux/Wayland. Ausgeschaltet wird über den Energiesparmodus des HDMI-Ausgangs (`wlopm`), dazu legt sich ein
+    schwarzes Vollbild darüber.
+  - **Wecken:** Eine Berührung irgendwo weckt das Display und löst selbst nichts aus. Auch eine Berührung, die
+    das schwarze Bild verfehlt, wird geschluckt.
+  - **Wach bleiben:** Während eines Testablaufs bleibt es an, auch bei einem Ablauf des PCs mit Geräten des Pi.
+    Wecken und die Wartezeit neu starten: Sicherheitsabschaltung, ALLE AUS, Ende eines Ablaufs und ein
+    Bestätigungsschritt.
+  - **Eingabe erkennen:** über `swayidle`. Beim Beenden schaltet LabControl das Display wieder an.
+  - **Rückweg:** Wird ein Display im Energiesparmodus nicht dunkel, schaltet `"display_sleep_mode": "black"` in
+    `settings.json` auf nur schwarzes Bild um.
+  - **Am PC** ändert sich nichts.
+- Geprüft (nur Oberfläche, `swayidle`/`wlopm` nachgebildet, simulierte Uhr, keine Hardware): neues
+  `check_display_sleep` deckt ab:
+  - Abschalten nach der Wartezeit und Wachhalten durch Eingabe
+  - Druck und Loslassen auf dem schwarzen Bild
+  - verfehlte Berührung und Taste lösen nichts aus
+  - Testablauf, Ereignisse und Rückfall
+  - „nie“, Beenden, Modus „black“
+  - Einstellung und Texte
+
+  Außerdem grün: `check_translations`, `check_touch_ui`, `check_control_tab`, `check_touch_focus`,
+  `check_verbund_v4`. Am Pi noch nicht ausprobiert.
 
 ### Dokumentation
 - **Neu: `ENTSCHEIDUNGEN.md`** mit allen getroffenen Entscheidungen PI-1 bis PI-95 (Wahl und Anmerkung), auf

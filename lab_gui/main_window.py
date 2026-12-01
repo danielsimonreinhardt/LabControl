@@ -37,6 +37,8 @@ import instruments
 import remote_actions
 import switch_log
 import system_power
+from display_sleep import DisplaySleep
+from display_sleep import available as display_sleep_available
 import verbund_ids
 from control_tab import ControlTab
 from dashboard import DashboardWidget
@@ -316,6 +318,7 @@ class MainWindow(QMainWindow):
         Translator.instance().language_changed.connect(self._retranslate)
         self._wire_touch()
         self._wire_partner()
+        self._wire_display_sleep()
         self._wire_jlink()
         self._wire_uds_tile()
         self._wire_xcp_tile()
@@ -511,6 +514,8 @@ class MainWindow(QMainWindow):
         stop_run: ein laufender Testablauf wird abgebrochen -- sonst schaltete sein naechster Schritt
         die gerade abgeschalteten Ausgaenge wieder ein (seit 0.47.0, auch ohne Verbund)."""
         logger.warning("Safe-Stop ausgelöst: %s", reason)
+        if hasattr(self, "_display_sleep"):
+            self._display_sleep.wake("ALLE AUS")   # PI-97 a
         self._request_all_off.emit(reason)
         session = getattr(self, "_run_session", None)
         if session is not None:
@@ -2169,6 +2174,36 @@ class MainWindow(QMainWindow):
         self._render_mcp_chip()
         self._render_sim_chip()
         logger.info("Touch-Bedienung %s", "an" if on else "aus")
+        if hasattr(self, "_display_sleep"):
+            self._update_display_sleep()
+
+    # -- Display-Schoner (Touch-Profil, PI-96 c, PI-97 a, PI-98 a) ------------------------------------------
+
+    def _wire_display_sleep(self) -> None:
+        self._display_sleep = DisplaySleep(self._display_keep_awake, self)
+        self._display_sleep.set_mode(self._settings.display_sleep_mode)
+        self._display_sleep.set_timeout_min(self._settings.display_sleep_min)
+        self.settings_tab.display_sleep_selected.connect(self._settings.set_display_sleep_min)
+        self._settings.display_sleep_changed.connect(self._display_sleep.set_timeout_min)
+        self._settings.display_sleep_changed.connect(lambda _m: self._update_display_sleep())
+        # Ereignisse, die das Display wecken und die Wartezeit neu starten (PI-97 a)
+        self._safety.tripped.connect(lambda *_a: self._display_sleep.wake("Sicherheitsabschaltung"))
+        for sig in (self._test_runner.run_finished, self._test_runner.run_stopped):
+            sig.connect(lambda *_a: self._display_sleep.wake("Ablaufende"))
+        self._test_runner.confirm_requested.connect(lambda *_a: self._display_sleep.wake("Bestätigung"))
+        self._update_display_sleep()
+
+    def _update_display_sleep(self) -> None:
+        possible = display_sleep_available(self._settings.display_sleep_mode)
+        self.settings_tab.set_display_sleep(self._settings.display_sleep_min, self._touch and possible)
+        self._display_sleep.set_enabled(self._touch and possible)
+
+    def _display_keep_awake(self) -> bool:
+        """PI-97 a: waehrend eines Testablaufs an -- hier oder beim Partner mit Geraeten dieses Rechners (Belegung,
+        Claude-Einzelbefehle zaehlen nicht)."""
+        if self._test_runner.is_running():
+            return True
+        return any(lock for _text, lock in self._lease_view.values())
 
     def _repolish_top_down(self) -> None:
         """Alle Widgets von oben nach unten neu polieren. Beim Neu-Anwenden des Stylesheets poliert Qt in
@@ -3075,6 +3110,7 @@ class MainWindow(QMainWindow):
         # sofortiger Neustart am belegten Port). Ausserdem darf ein
         # schreibender Zugriff (Phase 2) keinen Worker im Abbau treffen.
         self._share_server.stop()
+        self._display_sleep.shutdown()   # Display wieder an, sonst bliebe der Kiosk dunkel
         # Verbund: nur die Abfrage beenden. Beenden HIER schaltet am Partner nichts ab -- seine
         # Geraete gehoeren ihm (Grundsatz 1); belegte Geraete regelt ab V2 das Lebenszeichen.
         self._partner.stop()

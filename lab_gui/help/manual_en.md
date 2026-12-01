@@ -647,6 +647,11 @@ time-window-limited ring buffer of the live charts.
   devices with their full names. As long as the checkbox has
   never been set, LabControl turns the profile on by itself on screens up to
   1024 × 600. Detaching the dashboard is not available in touch mode.
+- **Display off after** (touch operation on the Raspberry Pi only): after
+  this time without a touch the display turns off (default 10 min, "never"
+  disables it). A touch anywhere wakes it; that touch itself triggers
+  nothing. During a test sequence it stays on; safety shutdown, ALL OFF, the
+  end of a run and a confirmation waiting for you wake it.
 - **Desktop notification on run end/error**: see section 3.
 - **Individual panel background colors**: globally enables/disables
   panel color selection in the "Control" tab (see sections 1/2). The

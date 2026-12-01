@@ -141,6 +141,7 @@ Umschalten ohne Neustart: **Einstellungen → Allgemein → Touch-Bedienung**.
 | Eingabe | Zahlenfeld → Tastenfeld (Hex-Felder: Hex-Tastenfeld), Textfeld → Bildschirmtastatur mit Umlauten |
 | Anordnen | Symbol mit Verschiebe-Kreuz: verkleinertes Abbild aller Kacheln, Kachel greifen, ablegen, mit Haken beenden |
 | Listen | mit dem Finger wischen; statt Tooltips Beschriftungen direkt am Element |
+| Display-Schoner | **Einstellungen → Allgemein → Display aus nach:** (Standard 10 min); Display aus über den Energiesparmodus (`wlopm`), Berührung weckt, während eines Testablaufs bleibt es an; siehe [Touch-Modus](bedienung.md#touch-modus) |
 
 ### Testabläufe am Pi
 
