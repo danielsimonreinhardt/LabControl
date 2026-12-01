@@ -214,7 +214,10 @@ flowchart LR
 ```
 
 - Ein hängendes Netzlaufwerk hält weder Oberfläche noch Geräte auf.
-- Über 200 MB löscht LabControl die ältesten wartenden Dateien und schreibt das ins Log.
+- Über 200 MB löscht LabControl am Pi (SD-Karte) die ältesten wartenden Dateien und schreibt das ins Log. Am PC
+  wird nichts gelöscht, LabControl warnt nur (Log und Hinweis, seit 1.0.3).
+- Ist das Netzlaufwerk nur noch lesbar (voll oder schreibgeschützt eingehängt), kommen Testabläufe, Bausteine und
+  Varianten trotzdem von dort (seit 1.0.3).
 - Speichern-Dialoge und Testablauf-Ordner zeigen aufs Netzlaufwerk, wenn es bei der letzten Prüfung erreichbar
   war, sonst auf den lokalen Datenordner.
 - Unter Linux zählt kein Ordner auf der SD-Karte als Netzlaufwerk; ein nicht eingehängter Mountpunkt wird so nicht
