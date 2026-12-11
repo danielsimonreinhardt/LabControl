@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der Labor-Steuerungs-App. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach
 Semantic Versioning (`lab_gui/version.py`).
 
+## [Unveröffentlicht]
+
+### Dokumentation
+- **Verbund (PI-99):** `pi-verbund.md` rät, den Pi nur über ein Netz (Kabel) anzubinden. Mit Kabel und WLAN fragt
+  der Pi den PC über das Kabel an. Ist die Firewall-Freigabe am PC auf die WLAN-Adresse beschränkt, meldet der
+  PC „verbunden“ und der Pi „Timeout“.
+
 ## [1.0.7] – 2026-12-01
 
 ### Neu

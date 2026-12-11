@@ -6,6 +6,9 @@ Option, „Anmerkung“ die Notiz dazu. Neue Entscheidungen kommen oben unter �
 
 ## Einzelentscheidungen
 
+### PI-99 – Verbund: Pi mit Kabel und WLAN, PC lässt nur eine Adresse durch (11.12.2026)
+- **Wahl a:** Verbund nur über Kabel. Der Pi bekommt per Kabel eine feste Adresse (Reservierung im Router), Partner-Adresse und Firewall-Freigabe am PC zeigen auf diese Adresse, WLAN am Pi ist aus.
+
 ### PI-98 – Display-Schoner: Einstellung und Standard (01.12.2026)
 - **Wahl a:** Standard **10 min**; Einstellungen → Allgemein, „Display aus nach“ mit Aus, 1, 2, 5, 10, 15, 30, 60 min (nur im Touch-Profil sichtbar).
 

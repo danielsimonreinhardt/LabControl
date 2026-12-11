@@ -281,6 +281,9 @@ flowchart LR
 
 - **Freigabe im lokalen Netzwerk aktivieren**, **Erreichbar für** = „Alle Geräte im lokalen Netzwerk“.
 - Port 8420; am Windows-PC eine Firewall-Freigabe für eingehende Verbindungen auf diesem Port im privaten Netz.
+- Pi nur über **ein** Netz anbinden, am besten per Kabel, und WLAN am Pi abschalten. Hat der Pi Kabel und WLAN,
+  fragt er den PC über das Kabel an. Ist die Firewall-Freigabe am PC auf die WLAN-Adresse des Pi beschränkt,
+  meldet der PC „verbunden“ und der Pi „Timeout“.
 
 ```mermaid
 sequenceDiagram
