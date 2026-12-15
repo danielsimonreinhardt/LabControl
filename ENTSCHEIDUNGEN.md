@@ -16,6 +16,9 @@ Option, „Anmerkung“ die Notiz dazu. Neue Entscheidungen kommen oben unter �
 ### PI-100 – Wie kommt canflash auf den Pi? (15.12.2026)
 - **Wahl a:** Beim Aufspielen mitkopieren: `deploy_pi.ps1` kopiert einen festen Stand der neXtBSW-Werkzeuge vom PC auf den Pi (eigener Ordner, nicht im LabControl-Repo), die Python-Pakete kommen ins LabControl-venv, den Stand nennt jedes Flash-Ergebnis.
 
+### PI-99 – Verbund: Pi mit Kabel und WLAN, PC lässt nur eine Adresse durch (11.12.2026)
+- **Wahl a:** Verbund nur über Kabel. Der Pi bekommt per Kabel eine feste Adresse (Reservierung im Router), Partner-Adresse und Firewall-Freigabe am PC zeigen auf diese Adresse, WLAN am Pi ist aus.
+
 ### PI-98 – Display-Schoner: Einstellung und Standard (01.12.2026)
 - **Wahl a:** Standard **10 min**; Einstellungen → Allgemein, „Display aus nach“ mit Aus, 1, 2, 5, 10, 15, 30, 60 min (nur im Touch-Profil sichtbar).
 

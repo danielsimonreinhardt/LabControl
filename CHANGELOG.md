@@ -75,6 +75,11 @@ Semantic Versioning (`lab_gui/version.py`).
 - **Simulation:** Der nachgebildete Batterie-Simulator kann einen Kartenzustand nach dem Einschalten nachbilden
   (`inject_card_residue`, in Läufen über `LABCONTROL_SIM_BATTSIM_RESIDUE`, nur im Simulationsmodus).
 
+### Dokumentation
+- **Verbund (PI-99):** `pi-verbund.md` rät, den Pi nur über ein Netz (Kabel) anzubinden. Mit Kabel und WLAN fragt
+  der Pi den PC über das Kabel an. Ist die Firewall-Freigabe am PC auf die WLAN-Adresse beschränkt, meldet der
+  PC „verbunden“ und der Pi „Timeout“.
+
 ### Geprüft
 - Ohne Hardware: neues `check_io131`. Es prüft die Ablaufdatei und fährt den Ablauf als `labcontrol run
   --simulation` gegen den nachgebildeten Simulator mit dem Zustand vom 15.12. (Zelle 3: 4,97 V, Zelle 6: 4,59 V).
