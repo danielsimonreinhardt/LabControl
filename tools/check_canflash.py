@@ -70,14 +70,23 @@ def section_unit() -> None:
           cs.bus_arguments("can:vector:75816:0", index) == ["--interface", "vector", "--channel", "2"])
     check("Vector: alte Zahl bleibt", cs.bus_arguments("can:vector:1", index)[-1] == "1")
     check("PCAN mit Zahl", cs.bus_arguments("can:pcan:0", index) == ["--interface", "pcan", "--channel", "0"])
-    for bad in ("can:socketcan:can0", "", "psu:1"):
+    check("socketcan mit Namen (Pi, 1.0.9)",
+          cs.bus_arguments("can:socketcan:can0", index) == ["--interface", "socketcan", "--channel", "can0"])
+    for bad in ("can:pcan:PCAN_USBBUS1", "can:socketcan:can 0", "", "psu:1"):
         try:
             cs.bus_arguments(bad, index)
             check(f"abgelehnt: {bad!r}", False)
         except ValueError:
             check(f"abgelehnt: {bad!r}", True)
     program, args = cs.build_command("/x/nx", "can:vector:59177:1", "/fw/app.hex", 30, "drive_unit", index)
-    check("Programm = Python des neXtBSW-venv", ".venv" in program.replace("\\", "/"))
+    check("ohne .venv im neXtBSW-Ordner: Python von LabControl (1.0.9, PI-100 a)",
+          Path(program) == Path(sys.executable), program)
+    import tempfile
+    nx = Path(tempfile.mkdtemp(prefix="lc-nx-"))
+    venv_python = nx / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    venv_python.parent.mkdir(parents=True)
+    venv_python.write_text("", encoding="utf-8")
+    check("mit .venv: Python des neXtBSW-venv", cs.nextbsw_python(str(nx)) == venv_python)
     check("Argumente", args[1:] == ["flash", "/fw/app.hex", "--interface", "vector", "--channel", "1",
                                     "--progress", "steps", "--wait", "30", "--ecu", "drive_unit"], str(args))
     check("Skript", args[0].replace("\\", "/").endswith("tools/canflash/canflash.py"))

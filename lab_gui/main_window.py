@@ -69,7 +69,7 @@ from partner_passthrough import LEASE_RUN as CLAUDE_LEASE_RUN, PartnerPassthroug
 from partner_devices import PartnerDevices
 from share_remote import RemoteBridge
 from share_server import ShareServer, is_verbund_client
-from testcase_model import TestStep, is_arb_action
+from testcase_model import READ_ACTIONS, TestStep, is_arb_action
 from testcase_tab import TestcaseTab
 from theme import METRICS, PANEL_COLOR_ORDER, Palette, ThemeManager, no_own_background
 from timeline_tab import TimelineTab
@@ -319,6 +319,7 @@ class MainWindow(QMainWindow):
         self._wire_touch()
         self._wire_partner()
         self._wire_display_sleep()
+        self._wire_device_flash()
         self._wire_jlink()
         self._wire_uds_tile()
         self._wire_xcp_tile()
@@ -1084,13 +1085,18 @@ class MainWindow(QMainWindow):
             self._test_runner.abort(tr("Verbund: Verbindung zu {name} verloren ({reason}) – Ablauf abgebrochen",
                                        name=self._partner.name(), reason=tr(reason)))
 
-    def _on_partner_action_finished(self, request_id: int, _device_id: str, _action: str,
+    def _on_partner_action_finished(self, request_id: int, _device_id: str, action: str,
                                     ok: bool, message: str) -> None:
         if not request_id or request_id != self._pending_partner_req:
             return
         self._pending_partner_req = 0
+        reading = self._partner.take_reading(request_id)
+        if ok and action in READ_ACTIONS and reading is None:
+            # Lese-Aktion ohne Istwert (1.0.8, IO-131): nie mit 0 weiterpruefen
+            ok, message = False, "kein Istwert vom Partner"
         self._test_runner.on_action_completed(
-            ok, "" if ok else tr("{name}: {message}", name=self._partner.name(), message=tr(message)), 0.0)
+            ok, "" if ok else tr("{name}: {message}", name=self._partner.name(), message=tr(message)),
+            reading if reading is not None else 0.0)
 
     def _send_partner_test_action(self, remote_id: str, device_id: str, kind: str, action: str,
                                   value: float, channel: int) -> None:
@@ -2179,6 +2185,55 @@ class MainWindow(QMainWindow):
 
     # -- Display-Schoner (Touch-Profil, PI-96 c, PI-97 a, PI-98 a) ------------------------------------------
 
+    def _wire_device_flash(self) -> None:
+        """Geraete am eigenen CAN-Bus flashen (1.0.9, PI-100 a, PI-101 a, PI-102 b): REST/MCP, Verbund, von Hand."""
+        from device_flash import DeviceFlasher, FlashGateway, FlashRegistry
+        registry = FlashRegistry()
+        self._device_flasher = DeviceFlasher(registry, self)
+        self._configure_device_flash()
+        self._device_flasher.set_blocked(self._device_flash_blocked)
+        self._worker.battsim_state.connect(self._device_flasher.on_battsim_state)
+        self._worker.device_removed.connect(self._device_flasher.on_device_removed)
+        self._device_flasher.worker_action.connect(self._worker.execute_remote_action)
+        self._worker.remote_action_completed.connect(self._device_flasher.on_worker_result)
+        self._device_flasher.hold_requested.connect(self._worker.hold_can)
+        self._worker.can_hold_changed.connect(self._device_flasher.on_can_hold_changed)
+        self._settings.dut_config_changed.connect(lambda _cfg: self._configure_device_flash())
+        self._live_state.flash = FlashGateway(registry, data_store.store().local_dir("flash"), self._partner)
+        self._share_bridge.flash_requested.connect(self._on_share_flash, Qt.ConnectionType.QueuedConnection)
+        self.settings_tab.device_flash_requested.connect(self._open_flash_dialog)
+
+    def _open_flash_dialog(self) -> None:
+        from flash_dialog import FlashDialog
+        labels = {d: self.testcase_tab.device_label(d) or d for d in self._device_flasher.flashable()}
+        dialog = FlashDialog(self._device_flasher, labels, self)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def _configure_device_flash(self) -> None:
+        self._device_flasher.configure(self._settings.flash_tools_dir, self._settings.flash_projects,
+                                       self._settings.simulation_mode)
+
+    def _device_flash_blocked(self) -> str:
+        if self._safety.is_tripped():
+            return tr("Sicherheitsabschaltung aktiv")
+        if self._test_runner.is_running() or self._pending_run_steps is not None:
+            return tr("Ein Testablauf läuft")
+        return ""
+
+    def _on_share_flash(self, request_id: int, device_id: str, path: str, sha256: str, client: str,
+                        local: bool, verbund: bool, program: bool) -> None:
+        """REST/MCP/Verbund: Flashen starten. Freigabe wie bei _on_share_action (PI-102 b), frisch gelesen."""
+        if not (self._live_state.remote_active() or (verbund and self._partner.enabled) or program
+                or (local and self._settings.share_config["local_bypass"])):
+            self._share_bridge.complete(request_id, False, "inactive", "", 0.0)
+            return
+        flash_id, reason = self._device_flasher.start(device_id, path, client, sha256)
+        if not flash_id:
+            self._share_bridge.complete(request_id, False, "flash_refused", reason, 0.0)
+            return
+        self._share_bridge.complete(request_id, True, "", flash_id, 0.0)
+
     def _wire_display_sleep(self) -> None:
         self._display_sleep = DisplaySleep(self._display_keep_awake, self)
         self._display_sleep.set_mode(self._settings.display_sleep_mode)
@@ -3111,6 +3166,7 @@ class MainWindow(QMainWindow):
         # schreibender Zugriff (Phase 2) keinen Worker im Abbau treffen.
         self._share_server.stop()
         self._display_sleep.shutdown()   # Display wieder an, sonst bliebe der Kiosk dunkel
+        self._device_flasher.cancel("Beenden")
         # Verbund: nur die Abfrage beenden. Beenden HIER schaltet am Partner nichts ab -- seine
         # Geraete gehoeren ihm (Grundsatz 1); belegte Geraete regelt ab V2 das Lebenszeichen.
         self._partner.stop()

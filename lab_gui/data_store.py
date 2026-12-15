@@ -111,6 +111,11 @@ class DataStore:
     def local_dir(self, kind: str) -> Path:
         return self.local_root / kind
 
+    def network_base(self) -> Path | None:
+        """Ordner LABCONTROL auf dem Netzlaufwerk, wenn erreichbar (z. B. fuer firmware/, 1.0.9); sonst None."""
+        with self._lock:
+            return self._base if self._base is not None and self._reachable else None
+
     def _network_dir(self, kind: str) -> Path | None:
         with self._lock:
             if self._base is None or not self._reachable:

@@ -693,6 +693,10 @@ time-window-limited ring buffer of the live charts.
   panel colors and network sharing for all devices to their defaults;
   connected devices get new default names, disconnected ones disappear.
   Both buttons ask for confirmation and cannot be undone.
+- **Flash device …**: flashes a device on this computer's CAN bus (battery simulator) with a firmware
+  file; the file dialog starts in the `firmware` folder of the network drive. Remote control is switched
+  off first; with the output on or a test sequence running nothing is flashed. Afterwards the dialog shows
+  the new firmware version and the IO-131 note (clear the card state before connecting a device under test).
 - **Requirements register**: files with requirements, several separated by
   `;` – StrictDoc (`.sdoc`, e.g. neXtBSW's `ssr.sdoc`) or a CSV/Markdown
   table (columns ID and title). The "Requirements" field of the check dialog

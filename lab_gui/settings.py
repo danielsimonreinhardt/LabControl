@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import json
+import sys
 
 from PySide6.QtCore import QObject, Signal
 
@@ -159,6 +160,25 @@ class Settings(QObject):
         """"dpms" (Energiesparmodus, Standard) oder "black" (nur schwarzes Bild, PI-96 c) -- nur in settings.json."""
         value = self._data.get("display_sleep_mode")
         return value if value in ("dpms", "black") else "dpms"
+
+    @property
+    def flash_tools_dir(self) -> str:
+        """Werkzeug-Ordner mit tools/canflash fuer das Flashen von Geraeten am eigenen Bus (1.0.9, PI-100 a) --
+        nur in settings.json. Leer: am Pi ~/nextbsw-tools (deploy_pi.ps1 -WithCanflash), sonst der neXtBSW-Ordner
+        des Prueflings."""
+        value = str(self._data.get("flash_tools_dir") or "").strip()
+        if value:
+            return value
+        if sys.platform.startswith("linux"):
+            return "~/nextbsw-tools"
+        return str(self.dut_config.get("nextbsw_dir") or "")
+
+    @property
+    def flash_projects(self) -> dict:
+        """Geraeteart -> project.yaml (relativ zum Werkzeug-Ordner) -- nur in settings.json, sonst Vorgabe aus
+        device_flash.DEFAULT_PROJECTS."""
+        value = self._data.get("flash_projects")
+        return {str(k): str(v) for k, v in value.items()} if isinstance(value, dict) else {}
 
     def set_dark_mode(self, enabled: bool) -> None:
         if enabled == self.dark_mode:

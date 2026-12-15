@@ -52,6 +52,7 @@ class PartnerPassthrough(QObject):
         self._acquiring: set[str] | None = None  # angefordert, Antwort steht aus
         self._queue: list[tuple] = []            # Befehle, die auf die Belegung warten
         self._requests: dict[int, int] = {}      # Anfrage-Nr. PartnerLink -> Anfrage-Nr. RemoteBridge
+        self._kinds_reads: dict[int, bool] = {}  # Anfrage-Nr. PartnerLink -> Lese-Aktion (1.0.8)
         self._last_use = 0.0
         bridge.partner_action_requested.connect(self.handle)
         partner.action_finished.connect(self._on_action_finished)
@@ -154,13 +155,20 @@ class PartnerPassthrough(QObject):
             self._bridge.complete(request_id, False, "partner_unreachable", "Verbund aus", 0.0)
             return
         self._requests[partner_req] = request_id
+        self._kinds_reads[partner_req] = bool(definition.reads)
 
     @Slot(int, str, str, bool, str)
     def _on_action_finished(self, partner_req: int, _device_id: str, _action: str, ok: bool, message: str) -> None:
         request_id = self._requests.pop(partner_req, None)
         if request_id is None:
             return   # Befehl eines Testablaufs (MainWindow._on_partner_action_finished)
-        self._bridge.complete(request_id, ok, "" if ok else "partner_error", message, 0.0)
+        take = getattr(self._partner, "take_reading", None)
+        reading = take(partner_req) if take is not None else None
+        is_read = self._kinds_reads.pop(partner_req, False)
+        if ok and is_read and reading is None:
+            ok, message = False, "kein Istwert vom Partner"   # Lese-Aktion nie mit 0 beantworten (1.0.8)
+        self._bridge.complete(request_id, ok, "" if ok else "partner_error", message,
+                              reading if reading is not None else 0.0)
 
     def _fail_queue(self, code: str, message: str) -> None:
         waiting, self._queue = self._queue, []

@@ -29,6 +29,7 @@ TIMEOUT_S = 4.0
 # Ein Befehl wartet beim Besitzer bis zu share_remote.REMOTE_TIMEOUT_S (8 s) auf das Geraet,
 # ALLE AUS bis ALL_OFF_TIMEOUT_S (15 s) -- etwas Luft fuer die Leitung dazu.
 ACTION_TIMEOUT_S = 10.0
+FLASH_UPLOAD_TIMEOUT_S = 60.0   # Firmware (bis einige MB) hochladen, 1.0.9
 ALL_OFF_TIMEOUT_S = 18.0
 
 
@@ -185,6 +186,19 @@ class PartnerClient:
         _, payload = self._request("POST", f"/api/v1/tiles/{device_id}/actions", body, ACTION_TIMEOUT_S,
                                    lease=lease)
         return payload
+
+    def flash_start(self, device_id: str, payload: dict, lease: str = "") -> dict:
+        """Firmware an ein Geraet des Partners schicken und Flashen starten (1.0.9, share_api._tile_flash).
+        `payload`: {"file_name", "sha256", "data" (Base64)}. Liefert {"flash_id", ...}; Abweisung als
+        PartnerError."""
+        _, reply = self._request("POST", f"/api/v1/tiles/{device_id}/flash", payload, FLASH_UPLOAD_TIMEOUT_S,
+                                 lease=lease)
+        return reply
+
+    def flash_status(self, flash_id: str) -> dict:
+        """Stand eines Flash-Vorgangs beim Partner (GET /api/v1/flash/{id})."""
+        _, reply = self._request("GET", f"/api/v1/flash/{flash_id}")
+        return reply
 
     def meta(self, device_id: str, meta: dict) -> dict:
         """Name/Kachelfarbe eines Partnergeraets aendern (PI-43 b, share_api._tile_meta)."""

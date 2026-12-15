@@ -70,6 +70,7 @@ import hmac
 import json
 import logging
 import math
+import re
 import secrets
 import time
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -102,6 +103,19 @@ TEXT_TYPE = "text/plain; charset=utf-8"
 # Obergrenze fuer den Rumpf einer POST-Anfrage. Eine Aktion ist ein paar
 # Dutzend Byte gross; alles darueber ist ein Fehler oder ein Angriff.
 MAX_BODY_BYTES = 4096
+# Firmware-Upload (POST /tiles/{id}/flash, 1.0.9): Hex-Datei als Base64 in JSON. Nur diese Route darf groesser sein,
+# und der Server liest so viel nur nach gueltigem Token (share_server._read_body).
+FLASH_MAX_BODY_BYTES = 8 * 1024 * 1024
+_SHA256 = re.compile(r"[0-9a-fA-F]{64}")
+
+
+def is_flash_upload(path: str) -> bool:
+    route = _post_route(unquote(urlsplit(path).path).rstrip("/"))
+    return route is not None and route[0] == "flash"
+
+
+def max_body_bytes(path: str) -> int:
+    return FLASH_MAX_BODY_BYTES if is_flash_upload(path) else MAX_BODY_BYTES
 
 # Verbund (PI-32 a): so alt darf der letzte Stand des Partners sein, bevor seine Kacheln als veraltet
 # gelten und nicht mehr bedient werden (Abfrage alle 1 s).
@@ -595,6 +609,13 @@ def _parse_body(body: bytes) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def _reading(definition, result: RemoteResult) -> dict:
+    """Lese-Aktion (remote_actions.RemoteAction.reads): Istwert als "reading" in die Antwort."""
+    if getattr(definition, "reads", False) and result.status == "ok" and result.value is not None:
+        return {"reading": float(result.value)}
+    return {}
+
+
 def _result_response(result: RemoteResult, ok_payload: dict) -> Response:
     """Uebersetzt das Ergebnis des Executors in eine HTTP-Antwort."""
     if result.status == "ok":
@@ -672,6 +693,7 @@ def _tile_action(snapshot: dict, device_id: str, body: bytes, executor, client: 
     return _result_response(result, {"device": device_id, "action": action,
                                      **({"value": value} if definition.needs_value else {}),
                                      **({"channel": channel} if definition.channels else {}),
+                                     **_reading(definition, result),
                                      **({"message": result.message} if result.message else {})})
 
 
@@ -712,6 +734,7 @@ def _partner_tile_action(snapshot: dict, tile: dict, body: bytes, executor, clie
     return _result_response(result, {"device": tile["id"], "action": action,
                                      **({"value": value} if definition.needs_value else {}),
                                      **({"channel": channel} if definition.channels else {}),
+                                     **_reading(definition, result),
                                      **({"message": result.message} if result.message else {})})
 
 
@@ -1004,7 +1027,7 @@ def _post_route(path: str) -> tuple[str, str] | None:
             return f"lease_{verb}", lease_id
         return None
     prefix = f"{API_PREFIX}/tiles/"
-    for suffix, kind in (("/actions", "action"), ("/meta", "meta")):
+    for suffix, kind in (("/actions", "action"), ("/meta", "meta"), ("/flash", "flash")):
         if path.startswith(prefix) and path.endswith(suffix) and len(path) > len(prefix) + len(suffix):
             device_id = _route_tile_id(path[len(prefix):-len(suffix)])
             if device_id:
@@ -1027,7 +1050,7 @@ _GET_ONLY_PATHS = ("/", "/display", f"{API_PREFIX}/status", f"{API_PREFIX}/tiles
 
 
 def _dispatch_post(path: str, header_get, snapshot: dict, body: bytes, executor, client: str,
-                   leases=None) -> Response:
+                   leases=None, flash=None) -> Response:
     route = _post_route(path)
     if route is None:
         # Erst die Route, dann der Token: ein POST auf einen Lese-Pfad ist
@@ -1055,8 +1078,122 @@ def _dispatch_post(path: str, header_get, snapshot: dict, body: bytes, executor,
         return _lease_renew_release(kind, device_id, leases, client)
     if kind == "meta":
         return _tile_meta(snapshot, device_id, body, executor, client)
+    if kind == "flash":
+        return _tile_flash(snapshot, device_id, body, executor, client, flash, leases,
+                           header_get(LEASE_HEADER) or "")
     return _tile_action(snapshot, device_id, body, executor, client,
                         leases=leases, lease_header=header_get(LEASE_HEADER) or "")
+
+
+# -- Flashen (1.0.9, PI-100 a, PI-101 a, PI-102 b) -------------------------------------------------------------
+#
+# POST /api/v1/tiles/{id}/flash {"file_name": "app.hex", "sha256": "<64 hex>", "data": "<Base64>"}
+#   -> 202 {"ok": true, "flash_id": "...", "status": "/api/v1/flash/<id>"}
+# GET  /api/v1/flash/{flash_id} -> Stand (state standby|flashing|verify|done|failed, ok, message, percent,
+#   check, fw_before, fw_version, output, hint)
+# Freigabe wie beim Bedienen (PI-102 b): Hauptschalter bzw. Verbund, Geraet zum Steuern freigegeben, kein Sperr-
+# zustand, Belegung. Partnergeraete ("@rechner/id") reicht `flash` (main_window.FlashGateway) an den Partner weiter.
+
+
+def _flash_payload(body: bytes) -> tuple[dict | None, bytes, Response | None]:
+    """(Nutzlast, Dateiinhalt, None) oder (None, b"", Fehlerantwort)."""
+    import base64
+    if not body or len(body) > FLASH_MAX_BODY_BYTES:
+        return None, b"", _error(400, "invalid_body", max_bytes=FLASH_MAX_BODY_BYTES)
+    try:
+        payload = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        payload = None
+    if not isinstance(payload, dict):
+        return None, b"", _error(400, "invalid_body", max_bytes=FLASH_MAX_BODY_BYTES)
+    name = payload.get("file_name")
+    sha = payload.get("sha256")
+    if not isinstance(name, str) or not name.strip() or "/" in name or "\\" in name or ".." in name:
+        return None, b"", _error(400, "invalid_file_name")
+    if not isinstance(sha, str) or not _SHA256.fullmatch(sha):
+        return None, b"", _error(400, "invalid_sha256")
+    try:
+        data = base64.b64decode(str(payload.get("data") or ""), validate=True)
+    except ValueError:
+        return None, b"", _error(400, "invalid_data")
+    if not data:
+        return None, b"", _error(400, "invalid_data")
+    if hashlib.sha256(data).hexdigest() != sha.lower():
+        return None, b"", _error(400, "sha256_mismatch")
+    return payload, data, None
+
+
+def _tile_flash(snapshot: dict, device_id: str, body: bytes, executor, client: str, flash,
+                leases=None, lease_header: str = "") -> Response:
+    if executor is None or flash is None or not hasattr(executor, "submit_flash"):
+        return _error(501, "not_implemented")
+    entry = visible_tiles(snapshot).get(device_id)
+    partner = partner_tiles(snapshot) if entry is None else {}
+    if entry is None and device_id not in partner:
+        return _error(404, "unknown_tile")
+    tile = entry if entry is not None else partner[device_id]
+    if tile.get("kind") not in remote_actions.FLASH_KINDS:
+        return _error(400, "not_flashable", kinds=list(remote_actions.FLASH_KINDS))
+    payload, data, error = _flash_payload(body)
+    if error is not None:
+        return error
+    if entry is None:
+        # Partnergeraet: hier gilt, was DIESER Rechner verantwortet (wie _partner_tile_action), den Rest prueft
+        # der Besitzer
+        if not tile.get("control"):
+            return _error(403, "control_not_permitted", partner=tile.get("partner", {}).get("name"))
+        blocked = tile.get("control_blocked") or ""
+        if blocked:
+            return _error(403 if blocked == "remote_control_inactive" else 409, blocked)
+        try:
+            reply = flash.partner_start(device_id, tile.get("partner", {}).get("id", ""), payload)
+        except Exception as exc:  # noqa: BLE001 -- PartnerError und Netzfehler: als Antwort weitergeben
+            code = getattr(exc, "code", "partner_error")
+            status = getattr(exc, "status", 0) or 502
+            return _json(status if 400 <= status < 600 else 502,
+                         {"v": API_VERSION, "ok": False, "error": code, "message": str(exc)})
+        return _json(202, {"v": API_VERSION, **reply})
+    reason = _control_block_reason(snapshot, device_id)
+    if reason in ("control_not_permitted", "remote_control_inactive"):
+        return _error(403, reason)
+    if reason == "locked":
+        return _error(409, "locked", lock=snapshot.get("lock", "free"))
+    if reason == "device_offline":
+        return _error(409, reason)
+    lease = leases.holder_of(device_id) if leases is not None else None
+    if lease is not None and not hmac.compare_digest(lease_header, lease.lease_id):
+        return _error(409, "leased", holder=lease.holder_name(), run=lease.run)
+    try:
+        path = flash.save_upload(payload["file_name"], data, payload["sha256"].lower())
+    except OSError as exc:
+        return _error(500, "storage_failed", message=str(exc))
+    result = executor.submit_flash(device_id, str(path), payload["sha256"].lower(), client,
+                                   local=bool(snapshot.get("local")), verbund=bool(snapshot.get("verbund")),
+                                   program=bool(snapshot.get("program")))
+    if result.status != "ok":
+        if result.code == "flash_refused":
+            return _error(409, "flash_refused", message=result.message)
+        return _result_response(result, {"device": device_id})
+    flash_id = result.message
+    return _json(202, {"v": API_VERSION, "ok": True, "flash_id": flash_id, "device": device_id,
+                       "file": payload["file_name"], "sha256": payload["sha256"].lower(),
+                       "status": f"{API_PREFIX}/flash/{flash_id}"})
+
+
+def _flash_status(flash_id: str, flash) -> Response:
+    if flash is None:
+        return _error(501, "not_implemented")
+    if not flash_id or len(flash_id) > 200:
+        return _error(404, "unknown_flash")
+    try:
+        job = flash.status(flash_id)
+    except Exception as exc:  # noqa: BLE001 -- Partner nicht erreichbar u. ae.
+        return _json(502, {"v": API_VERSION, "ok": False, "error": getattr(exc, "code", "partner_error"),
+                           "message": str(exc)})
+    if job is None:
+        return _error(404, "unknown_flash")
+    job = {k: v for k, v in job.items() if k not in ("path", "v")}
+    return _json(200, {"v": API_VERSION, **job})
 
 
 META_LABEL_MAX = 40
@@ -1415,7 +1552,7 @@ def dispatch(method: str, raw_path: str, header_get, state, app_info: dict,
 
     if method == "POST":
         return _dispatch_post(path, header_get, snapshot, body, executor, client,
-                              leases=getattr(state, "leases", None))
+                              leases=getattr(state, "leases", None), flash=getattr(state, "flash", None))
 
     denied = check_auth(snapshot, header_get, query)
     if denied is not None:
@@ -1436,4 +1573,6 @@ def dispatch(method: str, raw_path: str, header_get, state, app_info: dict,
         if not device_id:
             return _error(404, "not_found")
         return _tile(snapshot, device_id)
+    if path.startswith(f"{API_PREFIX}/flash/"):
+        return _flash_status(path[len(f"{API_PREFIX}/flash/"):], getattr(state, "flash", None))
     return _error(404, "not_found")

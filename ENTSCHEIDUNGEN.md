@@ -6,6 +6,16 @@ Option, „Anmerkung“ die Notiz dazu. Neue Entscheidungen kommen oben unter �
 
 ## Einzelentscheidungen
 
+### PI-102 – Welche Freigabe braucht Flashen von außen? (15.12.2026)
+- **Wahl b:** Nur die bestehende Freigabe: Wer das Gerät steuern darf (Hauptschalter bzw. Verbund, „Steuern“ für das Gerät), darf es auch flashen.
+
+### PI-101 – Wie kommt die Hex-Datei auf den Pi? (15.12.2026)
+- **Wahl a:** Mit dem Auftrag: MCP-Werkzeug und REST-Aufruf schicken die Datei über den Verbund an den Besitzer, der die SHA-256-Summe prüft, sie ablegt und flasht.
+- **Anmerkung:** Es soll auch manuell möglich sein, update-fähige Geräte zu flashen. Dafür braucht es einen Eintrag im Einstellungs-Menü mit der Option, ein flashbares hex vom Netzlaufwerk auszuwählen
+
+### PI-100 – Wie kommt canflash auf den Pi? (15.12.2026)
+- **Wahl a:** Beim Aufspielen mitkopieren: `deploy_pi.ps1` kopiert einen festen Stand der neXtBSW-Werkzeuge vom PC auf den Pi (eigener Ordner, nicht im LabControl-Repo), die Python-Pakete kommen ins LabControl-venv, den Stand nennt jedes Flash-Ergebnis.
+
 ### PI-99 – Verbund: Pi mit Kabel und WLAN, PC lässt nur eine Adresse durch (11.12.2026)
 - **Wahl a:** Verbund nur über Kabel. Der Pi bekommt per Kabel eine feste Adresse (Reservierung im Router), Partner-Adresse und Firewall-Freigabe am PC zeigen auf diese Adresse, WLAN am Pi ist aus.
 

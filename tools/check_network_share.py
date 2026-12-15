@@ -565,10 +565,14 @@ def section_remote() -> None:
              | set(tm.BATTSIM_ACTIONS))
     check("jede Fernsteuer-Aktion ist ein bekannter Testeditor-Aktionscode",
           all(c in known for a in remote_actions.REMOTE_ACTIONS.values() for c in a))
-    check("nie enthalten: CAN_SEND, PICO_*, ARB, Lese-Aktionen",
-          not any(c in {"CAN_SEND", "ARB", "PSU_ARB", "HIL_IN_READ", "HIL_AIN_READ", "BS_CELL_READ",
-                        "BS_STACK_READ"} or c.startswith("PICO_")
+    check("nie enthalten: CAN_SEND, PICO_*, ARB, microHIL-Lesen",
+          not any(c in {"CAN_SEND", "ARB", "PSU_ARB", "HIL_IN_READ", "HIL_AIN_READ"} or c.startswith("PICO_")
                   for a in remote_actions.REMOTE_ACTIONS.values() for c in a))
+    reads = {c for a in remote_actions.REMOTE_ACTIONS.values() for c, d in a.items() if d.reads}
+    check("Lese-Aktionen ueber das Netz: nur BS_CELL_READ und BS_STACK_READ (1.0.8, IO-131)",
+          reads == {"BS_CELL_READ", "BS_STACK_READ"}, str(sorted(reads)))
+    check("Lese-Aktionen sind Lese-Aktionen des Testeditors",
+          reads <= set(tm.READ_ACTIONS))
 
 
 # -------------------------------------------------------------- scopes ----
@@ -1596,9 +1600,9 @@ def section_app() -> None:
                 {"name": "release", "tool": "release_scope", "args": {"scope_id": "picoscope:SIM"}},
             ]
             out = _run_mcp_probe(mcp_python, base, token, steps)
-            check("MCP: 19 Werkzeuge angeboten (5 Steuerung + 9 Oszilloskop + 5 Testlauf)",
-                  out["tools"] == ["acquire", "all_off", "arm", "continue_run", "control_device", "get_capture",
-                                   "get_run",
+            check("MCP: 21 Werkzeuge angeboten (5 Steuerung + 9 Oszilloskop + 5 Testlauf + 2 Flashen)",
+                  out["tools"] == ["acquire", "all_off", "arm", "continue_run", "control_device", "flash_device",
+                                   "get_capture", "get_flash", "get_run",
                                    "get_scope_capabilities", "get_status", "list_devices", "list_scopes",
                                    "list_testcases", "measure", "plot_capture", "read_device", "release_scope",
                                    "run_testcase", "stop_run", "wait_capture"],

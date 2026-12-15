@@ -231,9 +231,19 @@ class _ShareRequestHandler(BaseHTTPRequestHandler):
         except ValueError:
             reject(411, "length_required")
             return None
-        if length < 0 or length > share_api.MAX_BODY_BYTES:
+        limit = share_api.max_body_bytes(self.path)
+        if length < 0 or length > limit:
             reject(413, "body_too_large")
             return None
+        if limit > share_api.MAX_BODY_BYTES:
+            # Firmware-Upload (1.0.9): so viel nur mit gueltigem Token annehmen, sonst nicht erst lesen
+            snapshot = self.server.share_state.snapshot()
+            snapshot["program"] = share_api.program_of(snapshot, self.headers.get)
+            denied = share_api.check_write_auth(snapshot, self.headers.get)
+            if denied is not None:
+                self._log_auth_failure()
+                self._send(denied, "POST")
+                return None
         try:
             return self.rfile.read(length)
         except (TimeoutError, OSError):

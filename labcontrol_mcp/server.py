@@ -58,6 +58,10 @@ HINTS = {
     "locked": "Ein Testablauf laeuft oder die Sicherheitsabschaltung hat ausgeloest. Steuern ist gesperrt; "
               "lesen geht weiter. Nur 'all_off' bleibt moeglich.",
     "device_offline": "Das Geraet ist gerade nicht verbunden (USB/Kabel?).",
+    "flash_refused": "Der Besitzer flasht nicht (Grund in 'message', z. B. Ausgang an, Testablauf, schon ein Vorgang, "
+                     "canflash fehlt). Den Grund dem Nutzer nennen, nicht umgehen.",
+    "not_flashable": "Dieses Geraet laesst sich nicht ueber LabControl flashen.",
+    "sha256_mismatch": "Die Datei kam beschaedigt an -- erneut versuchen.",
     "device_error": "Das Geraet hat den Befehl abgelehnt oder ist nicht erreichbar (siehe message).",
     "exceeds_safety_limit": "Der Sollwert liegt ueber dem in LabControl aktiven Sicherheits-Grenzwert dieses "
                             "Geraets. Kleineren Wert waehlen; den Grenzwert aendert nur der Nutzer.",
@@ -145,6 +149,11 @@ Vorgehen:
   (BS_CELL_VOLT/BS_ALL_VOLT) und Freigaben (BS_CELL_ON/BS_ALL_ON), zuletzt BS_OUT_ON. Ueber dem
   Grenzwert je Zelle (Feld voltage_limit) wird abgelehnt. Istwerte in cellN_voltage, Zustand in
   status ('Fernsteuerung' im Betrieb; 'FAIL' -> BS_RESET_FAIL, danach BS_OUT_ON erneut).
+  BS_CELL_READ channel=Zelle und BS_STACK_READ lesen nur (Istwert in 'reading', V); vor einem
+  Pruefling-Anschluss nach jedem Einschalten oder Flashen den Ablauf 'IO-131 BattSim Kartenzustand
+  raeumen' fahren (kein Pruefling angeschlossen).
+- Flashen (flash_device, nur auf Bitte des Nutzers): Datei liegt auf diesem Rechner, das Geraet am Bus seines
+  Besitzers (auch '@<rechner>/...'). Nach dem Flashen des Batterie-Simulators gilt IO-131 (siehe oben).
   Neue Firmware (BattSimFW, Statusbotschaft 0x121): fail_reason nennt den Grund ('Timeout 0x130',
   'Ueberlast 48 V', 'Strommessung ungueltig', 'Ueberspannung Zelle' ...), controller = Regler 1/0,
   supply_current in A, cellN_status = Kanalstatus (u. a. 'OL' = open load: Sollwert unter
@@ -310,7 +319,9 @@ def control_device(device_id: str, action: str, value: float | None = None,
                 (bei Rechteck bleibt das Geraet bei 50 %), sonst abgelehnt -- die Form wird nie still umgeschaltet.
                 Generator im UNI-T-Oszilloskop ('...:AWG1'): nur channel=1, dazu FG_MODE_*, FG_MOD_*, FG_AM_DEPTH,
                 FG_FM_DEV, FG_FSK_*, FG_SWEEP_*, FG_LOAD (Ohm) -- siehe list_devices 'actions'.
-    'value' nur bei Aktionen mit Wert, 'channel' nur beim microHIL und Funktionsgenerator. Bei Erfolg kommt 'ok': true zurueck
+      Batterie-Simulator  BS_* (siehe list_devices); Lese-Aktionen BS_CELL_READ channel=1..14 und BS_STACK_READ
+                aendern nichts und liefern den Istwert in 'reading' (V).
+    'value' nur bei Aktionen mit Wert, 'channel' nur beim microHIL, Funktionsgenerator und Batterie-Simulator. Bei Erfolg kommt 'ok': true zurueck
     (das Geraet hat bestaetigt); mit 'status': 'pending' ist der Befehl unterwegs, sein Ausgang aber
     unbekannt -- dann mit read_device nachsehen. Fehler kommen als Werkzeugfehler mit Hinweis."""
     payload: dict = {"action": action}
@@ -421,6 +432,60 @@ def continue_run(run_id: str, key: str | None = None, step: int | None = None) -
 
 
 # -- Oszilloskope --------------------------------------------------------------
+
+
+FLASH_WAIT_MAX_S = 50.0       # je Aufruf (wie wait_capture); flash_device/get_flash erneut aufrufen
+FLASH_UPLOAD_TIMEOUT_S = 90.0
+FLASH_MAX_FILE_BYTES = 4 * 1024 * 1024
+FLASH_FINAL = ("done", "failed")
+
+
+def _flash_wait(flash_id: str, wait_s: float) -> dict:
+    """Stand eines Flash-Vorgangs, bis er fertig ist oder wait_s um ist."""
+    import time
+    deadline = time.monotonic() + max(0.0, min(float(wait_s), FLASH_WAIT_MAX_S))
+    path = "/api/v1/flash/" + urllib.parse.quote(flash_id, safe="")
+    while True:
+        status = _checked("GET", path)
+        if status.get("state") in FLASH_FINAL or time.monotonic() >= deadline:
+            return status
+        time.sleep(1.0)
+
+
+@server.tool(annotations=ToolAnnotations(
+    readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False))
+def flash_device(device_id: str, hex_file: str, wait_s: float = 50.0) -> dict:
+    """Flasht ein Geraet am CAN-Bus seines Besitzers mit einer Anwendungs-Hex-Datei (zuerst Batterie-Simulator,
+    z. B. '@raspberrypi/battsim:socketcan:can0'). hex_file ist ein Pfad auf DIESEM Rechner; die Datei geht mit dem
+    Auftrag an den Besitzer (bis 4 MB, SHA-256 wird geprueft). Nur auf Bitte des Nutzers.
+    Der Besitzer lehnt ab, wenn der Ausgang an ist, ein Testablauf laeuft oder er nicht in Standby kommt; sonst:
+    Fernsteuerung aus, Kanal frei, canflash, neue Firmware-Version aus 0x121. Wartet hoechstens wait_s (bis 50 s);
+    noch nicht fertig -> mit get_flash(flash_id) weiter warten. Ergebnis: state done/failed, ok, message, check
+    ('Check OK (CRC-32 ...)'), fw_before, fw_version, output (canflash-Ausgabe), hint (Batterie-Simulator: vor
+    dem Anschliessen eines Prueflings den Ablauf 'IO-131 BattSim Kartenzustand raeumen' fahren)."""
+    import base64
+    import hashlib
+    path = os.path.expanduser(hex_file)
+    try:
+        size = os.path.getsize(path)
+        if not 0 < size <= FLASH_MAX_FILE_BYTES:
+            raise ToolError(f"{hex_file}: leer oder groesser als {FLASH_MAX_FILE_BYTES // (1024 * 1024)} MB")
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError as exc:
+        raise ToolError(f"{hex_file} nicht lesbar: {exc}") from exc
+    payload = {"file_name": os.path.basename(path), "sha256": hashlib.sha256(data).hexdigest(),
+               "data": base64.b64encode(data).decode("ascii")}
+    started = _checked("POST", "/api/v1/tiles/" + urllib.parse.quote(device_id, safe=":") + "/flash", payload,
+                       timeout=FLASH_UPLOAD_TIMEOUT_S)
+    result = _flash_wait(str(started.get("flash_id", "")), wait_s)
+    return {"flash_id": started.get("flash_id"), "sha256": payload["sha256"], **result}
+
+
+@server.tool(annotations=READ_ONLY)
+def get_flash(flash_id: str, wait_s: float = 30.0) -> dict:
+    """Stand eines Flash-Vorgangs (flash_device), wartet hoechstens wait_s (bis 50 s) auf das Ende."""
+    return _flash_wait(flash_id, wait_s)
 
 
 def _scope_path(scope_id: str, suffix: str = "") -> str:

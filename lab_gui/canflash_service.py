@@ -39,8 +39,13 @@ def canflash_script(nextbsw_dir: str) -> Path:
 
 
 def nextbsw_python(nextbsw_dir: str) -> Path:
+    """Python fuer canflash: das .venv des neXtBSW-Ordners; ohne eigenes .venv (Werkzeug-Paket am Pi, PI-100 a)
+    das Python von LabControl selbst -- nur ausserhalb der .exe, deren sys.executable LabControl ist."""
     base = Path(nextbsw_dir).expanduser() / ".venv"
-    return base / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    venv = base / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    if not venv.is_file() and not getattr(sys, "frozen", False):
+        return Path(sys.executable)
+    return venv
 
 
 def vector_channel_index(serial: int, hw_channel: int) -> int:
@@ -68,18 +73,24 @@ def bus_arguments(can_device: str, channel_index=vector_channel_index) -> list[s
         return ["--interface", "vector", "--channel", str(index)]
     if channel.strip().isdigit():
         return ["--interface", interface, "--channel", channel.strip()]
+    if interface == "socketcan" and re.fullmatch(r"[A-Za-z][\w.-]*", channel.strip()):
+        # Pi (1.0.9): Kanal als Name ("can0") -- braucht canflash mit Kanal als Text (neXtBSW-Aufgabe)
+        return ["--interface", "socketcan", "--channel", channel.strip()]
     raise ValueError(tr("Flashen über {interface} wird von canflash nicht unterstützt", interface=interface))
 
 
 def build_command(nextbsw_dir: str, can_device: str, file_path: str, wait_s: float = 0.0, ecu: str = "",
-                  channel_index=vector_channel_index) -> tuple[str, list[str]]:
-    """(Programm, Argumente) fuer QProcess."""
+                  channel_index=vector_channel_index, project: str = "") -> tuple[str, list[str]]:
+    """(Programm, Argumente) fuer QProcess. `project`: project.yaml, wenn neben der Hex-Datei kein Build-Ordner
+    liegt (hochgeladene Datei, 1.0.9); relativ zum neXtBSW-Ordner oder absolut."""
     args = [str(canflash_script(nextbsw_dir)), "flash", str(file_path), *bus_arguments(can_device, channel_index),
             "--progress", "steps"]
     if wait_s > 0:
         args += ["--wait", f"{wait_s:g}"]
     if ecu:
         args += ["--ecu", ecu]
+    if project:
+        args += ["--project", str(Path(nextbsw_dir).expanduser() / Path(project).expanduser())]
     return str(nextbsw_python(nextbsw_dir)), args
 
 
@@ -107,6 +118,7 @@ class CanFlashService(QObject):
         self._simulation = False
         self._requests = 0
         self._job: dict | None = None
+        self._last_job: dict | None = None
         self._process: QProcess | None = None
         self._hold_timer = QTimer(self)
         self._hold_timer.setSingleShot(True)
@@ -152,6 +164,11 @@ class CanFlashService(QObject):
 
     def busy(self) -> bool:
         return self._job is not None
+
+    def output(self) -> list[str]:
+        """Ausgabezeilen von canflash im laufenden bzw. zuletzt beendeten Vorgang (hoechstens 200)."""
+        job = self._job or self._last_job or {}
+        return list(job.get("lines", []))
 
     def state(self) -> dict:
         return dict(self._state)
@@ -241,7 +258,8 @@ class CanFlashService(QObject):
         job = self._job
         nextbsw = self._config.get("nextbsw_dir", "")
         try:
-            program, args = build_command(nextbsw, job["can"], job["file"], job["wait"], job["ecu"])
+            program, args = build_command(nextbsw, job["can"], job["file"], job["wait"], job["ecu"],
+                                          project=self._config.get("flash_project", ""))
         except ValueError as exc:
             self._release(False, str(exc))
             return
@@ -275,7 +293,7 @@ class CanFlashService(QObject):
     def _handle_line(self, line: str) -> None:
         job = self._job
         job["lines"].append(line)
-        del job["lines"][:-40]
+        del job["lines"][:-200]
         match = _PERCENT.search(line)
         if match:
             job["percent"] = min(100, int(match.group(1)))
@@ -335,6 +353,7 @@ class CanFlashService(QObject):
         job["percent"] = max(0, job["percent"]) + 10
         self._handle_line(f"  {job['percent'] * 1024:7d}/102400 bytes ({job['percent']:3d} %)")
         if job["percent"] >= 100:
+            self._handle_line("Check OK (CRC-32 0x00000000, Simulation)")
             self._sim_timer.stop()
             self._complete(True, tr("{file} geflasht (Simulation)", file=Path(job["file"]).name))
 
@@ -342,6 +361,7 @@ class CanFlashService(QObject):
 
     def _complete(self, ok: bool, message: str) -> None:
         job, self._job = self._job, None
+        self._last_job = job
         self._hold_timer.stop()
         self._run_timer.stop()
         if job is None:

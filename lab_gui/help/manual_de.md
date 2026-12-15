@@ -726,6 +726,10 @@ zeitfenster-begrenzten Ringpuffer der Live-Diagramme.
   Geräte auf die Standardwerte zurück; verbundene Geräte bekommen neue
   Standardnamen, nicht verbundene verschwinden.
   Beide Knöpfe fragen vorher nach und lassen sich nicht rückgängig machen.
+- **Gerät flashen …**: flasht ein Gerät am CAN-Bus dieses Rechners (Batterie-Simulator) mit einer
+  Firmware-Datei, Auswahl startet im Ordner `firmware` auf dem Netzlaufwerk. Vorher geht die Fernsteuerung
+  aus; ist der Ausgang an oder läuft ein Testablauf, wird nicht geflasht. Danach zeigt der Dialog die neue
+  Firmware-Version und den Hinweis auf IO-131 (Kartenzustand räumen, bevor ein Prüfling angeschlossen wird).
 - **Anforderungsregister**: Dateien mit Anforderungen, mehrere mit `;`
   getrennt – StrictDoc (`.sdoc`, z. B. `ssr.sdoc` der neXtBSW) oder eine
   Tabelle als CSV/Markdown (Spalten ID und Titel). Im Prüfungsdialog

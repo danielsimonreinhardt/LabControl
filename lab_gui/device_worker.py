@@ -19,6 +19,7 @@ Slots referenziert wird.
 from __future__ import annotations
 
 import logging
+import os
 import queue
 import sys
 import threading
@@ -337,6 +338,23 @@ def battsim_device_id(can_id: str) -> str:
 
 
 SIM_BATTSIM_ID = battsim_device_id(SIM_CAN_ID)
+# Nur Simulation (Pruefskripte, IO-131, 1.0.8): Kartenzustand des nachgebildeten Simulators nach dem Einschalten,
+# "3=4.97,6=4.59" = Zelle=Restspannung; mit LABCONTROL_SIM_BATTSIM_RESIDUE_STICKY=1 raeumt Ansteuerung ihn nicht ab
+SIM_BATTSIM_RESIDUE_ENV = "LABCONTROL_SIM_BATTSIM_RESIDUE"
+SIM_BATTSIM_RESIDUE_STICKY_ENV = "LABCONTROL_SIM_BATTSIM_RESIDUE_STICKY"
+
+
+def _apply_sim_battsim_residue(sim) -> None:
+    text = os.environ.get(SIM_BATTSIM_RESIDUE_ENV, "").strip()
+    if not text:
+        return
+    try:
+        residue = {int(cell): float(volts) for cell, volts in (item.split("=", 1) for item in text.split(",") if item)}
+    except ValueError:
+        logger.warning("%s unlesbar: %r", SIM_BATTSIM_RESIDUE_ENV, text)
+        return
+    sim.inject_card_residue(residue, sticky=os.environ.get(SIM_BATTSIM_RESIDUE_STICKY_ENV) == "1")
+    logger.info("Simulation: Batterie-Simulator mit Kartenzustand %s", residue)
 
 # FG_WAVE_*-Aktionscode -> Wellenformcode: fg_profiles.FG_WAVE_ACTIONS (gilt fuer beide Generatoren).
 
@@ -1273,6 +1291,7 @@ class DeviceWorker(QObject):
         # Am simulierten Bus haengt immer ein nachgebildeter Batterie-Simulator
         # (battsim/mock.py) -- der echte Treiber laeuft dagegen.
         self._sim_battsim = SimulatedBattSim(firmware="v2")   # neue Firmware (BattSimFW), mit 0x121
+        _apply_sim_battsim_residue(self._sim_battsim)
         bus.attach_peer(self._sim_battsim)
         # ... und ein nachgebildetes UDS-Steuergeraet (uds_sim.py, FT-1): Pruefling "Simulation"
         try:

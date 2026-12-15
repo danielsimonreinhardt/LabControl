@@ -4,12 +4,97 @@ Alle nennenswerten Änderungen an der Labor-Steuerungs-App. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach
 Semantic Versioning (`lab_gui/version.py`).
 
-## [Unveröffentlicht]
+## [1.0.9] – 2026-12-15
+
+### Neu
+- **Geräte am eigenen CAN-Bus flashen (PI-100 a, PI-101 a, PI-102 b).** Zuerst der Batterie-Simulator: Der
+  Rechner, an dessen Bus er hängt (am Pi `can0`), flasht ihn selbst mit canflash aus neXtBSW. Am PC muss dafür
+  kein CAN-Adapter an diesem Bus stecken.
+  - **Ablauf:**
+    - Prüfen: verbunden, Ausgang AUS, kein Testablauf, keine Sicherheitsabschaltung, kein anderer Vorgang.
+    - Fernsteuerung AUS. Kommt der Simulator nicht in „Standby, Ausgang 0“, wird nicht geflasht.
+    - Kanal freigeben, canflash laufen lassen, Kanal zurücknehmen.
+    - Neue Firmware-Version aus 0x121 abwarten.
+    - Während des Flashens sendet LabControl kein 0x130. Das fehlende 0x121 löst keine Sicherheitsabschaltung
+      aus, denn während eines Testablaufs wird nie geflasht.
+  - **Ergebnis:** canflash-Ausgabe, Zeile „Check OK (CRC-32 …)“, Firmware vorher/nachher, Stand des
+    Werkzeug-Pakets und der Hinweis auf IO-131 (Kartenzustand räumen, bevor ein Prüfling angeschlossen wird).
+  - **REST:** `POST /api/v1/tiles/{id}/flash` mit Datei (Base64) und SHA-256, `GET /api/v1/flash/{id}`. Nur
+    diese Route nimmt große Rümpfe an (bis 8 MB), und das nur mit gültigem Token. Geräte des Verbund-Partners
+    (`@rechner/…`) reicht LabControl an den Partner weiter.
+  - **MCP:** `flash_device(device_id, hex_file)` liest die Datei auf dem eigenen Rechner und schickt sie mit,
+    `get_flash(flash_id)` fragt den Stand ab.
+  - **Von Hand:** Einstellungen → Geräte → **Gerät flashen …**, Datei vom Netzlaufwerk (`LABCONTROL/firmware`).
+  - **Freigabe:** dieselbe wie beim Bedienen (Hauptschalter bzw. Verbund, „Steuern“ für das Gerät).
+- **canflash am Pi (PI-100 a):** `deploy_pi.ps1 -Canflash <Ordner>` kopiert das Werkzeug-Paket aus neXtBSW nach
+  `~/nextbsw-tools`. Der Stand steht in `STAND.txt`. Schlüsseldateien im Paket brechen das Kopieren ab.
+  - canflash läuft mit dem Python von LabControl, wenn der Werkzeug-Ordner kein eigenes `.venv` hat. Dafür gibt
+    es neu `intelhex` und `PyYAML` in `requirements.txt`.
+  - socketcan-Kanäle gehen als Name an canflash (`--channel can0`), `--project` nennt das Projekt, weil neben
+    einer hochgeladenen Datei kein Build-Ordner liegt.
+  - **Abhängigkeit:** Das braucht ein canflash, das den Kanal als Text annimmt (neXtBSW-Aufgabe).
+
+### Geprüft
+- Ohne Hardware: neues `check_device_flash`.
+  - Ablauf mit nachgebildetem Worker und nachgebildetem canflash als echtem Unterprozess: Reihenfolge,
+    Check-Zeile, Firmware 0.5.7 → 0.5.8, Hinweis, Stand
+  - Ablehnungen: Ausgang an, Testablauf, schon ein Vorgang, falsche SHA-256, keine Firmware-Datei, kein
+    Standby (Kanal nie freigegeben), canflash scheitert (Kanal zurück)
+  - REST-Upload und Stand, Token vor großem Rumpf, andere Routen weiter höchstens 4 KB, Hauptschalter aus
+  - Weiterreichen an den Partner (Ablage)
+  - Dialog
+- Angepasst: `check_canflash` (socketcan mit Namen erlaubt, Python-Rückfall) und `check_network_share`
+  (21 MCP-Werkzeuge).
+- Ebenfalls grün: `check_translations`, `check_partner_link`, `check_partner_v2`, `check_partner_devices`,
+  `check_verbund_v4`, `check_verbund_read`, `check_io131`, `check_hardware_isolation`, `check_headless_run`,
+  `check_battsim`, `check_touch_ui`.
+- Nicht geprüft:
+  - Weiterreichen eines Uploads PC → Pi mit zwei echten Instanzen
+  - MCP-Werkzeug gegen ein echtes Gerät
+  - canflash am Pi (wartet auf die neXtBSW-Anpassung)
+  - Flashen am Gerät (nur mit Ja des Nutzers)
+
+## [1.0.8] – 2026-12-15
+
+### Neu
+- **Ablauf „IO-131 BattSim Kartenzustand raeumen“** (Safety, Regel vom 15.12.2026): räumt nach Einschalten oder
+  Flashen des Batterie-Simulators den Kartenzustand ab, bevor eine BCU oder ein Prüfling angeschlossen wird.
+  - **Ablauf:** Bestätigung „kein Prüfling angeschlossen“, 1 s Mithören, dann Fernsteuerung EIN, alle Zellen 1,0 V
+    und ein, Ausgang EIN etwa 2 s. Danach Ausgang, Zellen und Fernsteuerung aus.
+  - **Prüfung:** je Zelle ein Schritt „Istwert unter 0,8 V“ ohne Abbruch. Bestanden heißt bereit zum Anschließen,
+    rot nennt die Zellen. Ein Abbruch-Block schaltet Ausgang, Zellen und Fernsteuerung aus.
+  - Erzeugt mit `tools/make_testcase_io131.py <Ablauf-Ordner>`. Standard ist der Simulator am Pi, vom PC aus
+    gesehen.
+- **Lese-Aktionen über Netz und Verbund:** `BS_CELL_READ` (Kanal = Zelle) und `BS_STACK_READ` gehen jetzt über REST,
+  MCP (`control_device`) und den Verbund. Sie ändern nichts, die Antwort trägt den Istwert in `"reading"`. In der
+  Aktionsliste stehen sie mit `"reads": true`.
+  - Ein Ablauf am PC kann damit Zellspannungen am Pi-Simulator prüfen. Bisher scheiterte der Schritt mit „geht über
+    den Verbund nicht“.
+  - Kommt bei einer Lese-Aktion kein Wert zurück (z. B. älterer Partner), scheitert der Schritt bzw. der
+    MCP-Aufruf. Er wird nie mit 0 V weitergeprüft.
+- **Simulation:** Der nachgebildete Batterie-Simulator kann einen Kartenzustand nach dem Einschalten nachbilden
+  (`inject_card_residue`, in Läufen über `LABCONTROL_SIM_BATTSIM_RESIDUE`, nur im Simulationsmodus).
 
 ### Dokumentation
 - **Verbund (PI-99):** `pi-verbund.md` rät, den Pi nur über ein Netz (Kabel) anzubinden. Mit Kabel und WLAN fragt
   der Pi den PC über das Kabel an. Ist die Firewall-Freigabe am PC auf die WLAN-Adresse beschränkt, meldet der
   PC „verbunden“ und der Pi „Timeout“.
+
+### Geprüft
+- Ohne Hardware: neues `check_io131`. Es prüft die Ablaufdatei und fährt den Ablauf als `labcontrol run
+  --simulation` gegen den nachgebildeten Simulator mit dem Zustand vom 15.12. (Zelle 3: 4,97 V, Zelle 6: 4,59 V).
+  - räumbar: bestanden
+  - Karte hängt: rot mit genau Zelle 3 und 6
+  - Gegenprobe nur Fernsteuerung ein/aus: rot mit Zelle 3 und 6
+- Ohne Hardware: neues `check_verbund_read`. Es prüft Istwert in `reading` am echten ShareServer, Weitergabe über
+  PartnerLink und MCP-Durchreichung sowie „kein Istwert ⇒ Fehler“.
+- Ebenfalls grün: `check_network_share`, `check_partner_link`, `check_partner_v2`, `check_partner_devices`,
+  `check_verbund_v4`, `check_verbund_sync`, `check_battsim`, `check_battsim_tile`, `check_battsim_log`,
+  `check_headless_run`, `check_abort_block`, `check_confirm_wait`, `check_hardware_isolation`,
+  `check_translations`.
+- Nicht geprüft:
+  - Lauf vom PC über den Verbund mit zwei echten Instanzen
+  - Ablauf am Gerät (Gerätetest nur mit Ja des Nutzers)
 
 ## [1.0.7] – 2026-12-01
 
