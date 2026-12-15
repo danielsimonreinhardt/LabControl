@@ -306,6 +306,8 @@ Alle Pfade beginnen mit `/api/v1`, Antworten sind JSON.
 | `GET /tiles/{id}` | ein Gerät mit Messwerten |
 | `GET /values[?tiles=id1,id2]` | Messwerte mehrerer Geräte, mit erlaubten Aktionen und Sperrgrund; `last_switch` = letzte erfolgreiche Schaltung je Aktion über LabControl als `{"age_s", "source"}` (Alter in s, Quelle z. B. `Kachel`, `Ablauf`, `MCP/REST`, `Verbund`; leer seit dem Start) |
 | `POST /tiles/{id}/actions` | eine Aktion, z. B. `{"action": "PSU_VOLT", "value": 5.0}` |
+| `POST /tiles/{id}/flash` | Firmware flashen (1.0.9, nur flashbare Geräte): `{"file_name", "sha256", "data"}` (Base64, bis 8 MB Rumpf), Antwort `202` mit `flash_id` |
+| `GET /flash/{flash_id}` | Stand: `state` (standby, flashing, verify, done, failed), `ok`, `message`, `check`, `fw_before`, `fw_version`, `output`, `hint`, `tools` |
 | | Lese-Aktionen (in der Aktionsliste mit `"reads": true`, z. B. `BS_CELL_READ` mit `"channel": 3`) ändern nichts; der Istwert steht in `"reading"` |
 | `POST /all-off` | **ALLE AUS** |
 | `GET /testcases` | Abläufe im gemeinsamen Ordner `testcases/` |
@@ -393,6 +395,8 @@ LabControl auf einem **anderen Rechner**: dessen Adresse eintragen (z. B. `http:
 | `list_devices` | freigegebene Geräte mit Messwerten, erlaubten Aktionen und Sperrgrund |
 | `read_device` | Messwerte eines Geräts (Gegenprüfen nach dem Schreiben) |
 | `control_device` | eine Aktion (`PSU_VOLT`, `PSU_OUT_ON`, `CURR`, `HIL_RELAY_ON` …); `ok: true` = Gerät hat den Befehl angenommen. `BS_CELL_READ`/`BS_STACK_READ` lesen nur und liefern `reading` (V) |
+| `flash_device` | Gerät am Bus seines Besitzers flashen (Datei auf diesem Rechner, auch `@<rechner>/…`); wartet bis 50 s, sonst mit `get_flash` weiter |
+| `get_flash` | Stand eines Flash-Vorgangs, wartet bis 50 s auf das Ende |
 | `all_off` | ALLE AUS – geht immer |
 | `list_testcases` | gespeicherte Abläufe und letzte Läufe |
 | `run_testcase` | Ablauf starten, optional mit Variablen und `variant`; liefert die Lauf-ID |

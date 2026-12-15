@@ -791,6 +791,7 @@ class SettingsTab(QWidget):
     share_off_on_loss_changed = Signal(str, bool)   # device_id, bei Verbindungsverlust abschalten (PI-68 a)
     share_local_bypass_toggled = Signal(bool)       # "Claude (MCP) darf steuern"
     program_remove_requested = Signal(str)          # Kopplung eines Programms aufheben: key_sha256 (PI-44 b)
+    device_flash_requested = Signal()               # "Gerät flashen …" (1.0.9, PI-101 a)
     # Verbund-Partner (PI-23 a): {"enabled", "address", "token", "name"}
     partner_config_edited = Signal(dict)
     # Kopplung starten (pairing.py): eingetragene Adresse
@@ -988,6 +989,11 @@ class SettingsTab(QWidget):
 
         layout.addWidget(_separator())
         self._build_jlink_section(layout)
+        layout.addWidget(_separator())
+        # Geraete am eigenen CAN-Bus flashen, Datei vom Netzlaufwerk (1.0.9, PI-101 a)
+        self._device_flash_button = IconButton("mdi.chip", "", text=" ")
+        self._device_flash_button.clicked.connect(self.device_flash_requested)
+        layout.addLayout(_button_row(self._device_flash_button))
         layout.addWidget(_separator())
 
         # -- Geraete-Info (aktuell nur microHIL-Firmwareversion) --------------
@@ -1473,6 +1479,7 @@ class SettingsTab(QWidget):
         self._render_data_status()
         self._help_button.setToolTip(tr("Öffnet das Benutzerhandbuch"))
         self._remove_offline_button.setText(tr("Nicht verbundene Geräte löschen"))
+        self._device_flash_button.setText(tr("Gerät flashen …"))
         self._remove_offline_button.setToolTip(
             tr(
                 "Vergisst alle Geräte, die gerade nicht verbunden sind, samt Namen, "

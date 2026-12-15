@@ -92,6 +92,8 @@ class RemoteBridge(QObject):
     meta_requested = Signal(int, str, object)
     # Testlauf (0.59.0): id, "start" | "stop", Nutzdaten (share_api._run_start_payload bzw. {"run"}), client
     run_requested = Signal(int, str, object, str)
+    # Flashen (1.0.9): id, Geraet, Datei, SHA-256, Aufrufer, lokal, Verbund, Programm -- MainWindow._on_share_flash
+    flash_requested = Signal(int, str, str, str, str, bool, bool, bool)
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -198,6 +200,18 @@ class RemoteBridge(QObject):
                                 RUN_TIMEOUT_S)
         what = payload.get("testcase") or payload.get("path") or payload.get("run") or ""
         self._audit(client, f"Testlauf {command} {what}", result)
+        return result
+
+    def submit_flash(self, device_id: str, path: str, sha256: str, client: str, local: bool = False,
+                     verbund: bool = False, program: bool = False) -> RemoteResult:
+        """Flashen starten (share_api._tile_flash). Der GUI-Thread meldet die Vorgangs-Kennung als message oder
+        "flash_refused" mit dem Grund. Gedrosselt wie Aktionen."""
+        if not self._take_token():
+            result = RemoteResult("error", "rate_limited")
+        else:
+            result = self._wait(lambda req_id: self.flash_requested.emit(req_id, device_id, path, sha256, client,
+                                                                           local, verbund, program), REMOTE_TIMEOUT_S)
+        self._audit(client, f"{device_id} Flashen {path.rsplit('/', 1)[-1].rsplit(chr(92), 1)[-1]}", result)
         return result
 
     def submit_all_off(self, client: str) -> RemoteResult:

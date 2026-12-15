@@ -508,6 +508,42 @@ flowchart LR
 Der Ablauf läuft am Pi oder vom PC aus über den Verbund. Zell- und Stapelspannung lassen sich dafür seit 1.0.8 auch
 über das Netz lesen (`BS_CELL_READ`, `BS_STACK_READ`).
 
+**Flashen über den eigenen CAN-Bus** (seit 1.0.9): Der Rechner, an dessen Bus der Simulator hängt, flasht ihn
+selbst mit canflash aus neXtBSW – am Pi über `can0`, ohne CAN-Adapter am PC.
+
+```mermaid
+sequenceDiagram
+  participant A as Auftrag (MCP, REST, Verbund oder „Gerät flashen …“)
+  participant L as LabControl am Besitzer
+  participant S as Batterie-Simulator
+  A->>L: Hex-Datei, SHA-256
+  L->>L: prüfen: verbunden, Ausgang AUS, kein Testablauf
+  L->>S: Fernsteuerung AUS
+  S-->>L: Standby, Ausgang 0
+  L->>S: Kanal frei, canflash (Bootloader, ~15 s)
+  S-->>L: Check OK (CRC-32 …)
+  L->>S: Kanal zurück
+  S-->>L: 0x121 mit neuer Firmware-Version
+  L-->>A: Ergebnis + Hinweis IO-131
+```
+
+- **Wege:** MCP `flash_device` (Datei auf dem Rechner von Claude, geht mit dem Auftrag an den Besitzer),
+  REST `POST /tiles/{id}/flash` oder von Hand unter **Einstellungen → Geräte → Gerät flashen …** mit einer Datei
+  vom Netzlaufwerk (`LABCONTROL/firmware`).
+- **Freigabe:** dieselbe wie beim Bedienen – Hauptschalter bzw. Verbund und „Steuern“ für das Gerät (PI-102 b).
+- **Abgelehnt** wird bei Ausgang EIN, laufendem Testablauf, Sicherheitsabschaltung, schon laufendem Vorgang oder
+  wenn der Simulator nach „Fernsteuerung AUS“ nicht in Standby kommt. Dann wird nichts geflasht.
+- **Ergebnis:** canflash-Ausgabe, Zeile „Check OK (CRC-32 …)“, Firmware vorher/nachher, Stand des Werkzeug-Pakets
+  und der Hinweis auf IO-131. Danach ist die Fernsteuerung aus.
+- **canflash am Pi:** kommt mit `tools\pi\deploy_pi.ps1 -PiHost <Pi> -Canflash <Ordner mit tools/canflash …>` nach
+  `~/nextbsw-tools` (PI-100 a). Das Projekt des Simulators liegt darin unter
+  `projects/battsim_master/project.yaml`; andere Pfade über `flash_tools_dir` und `flash_projects` in
+  `settings.json`.
+- **Schlüssel:** Den Geräteschlüssel des Bootloaders legst du selbst auf den Pi:
+  `~/.local/share/neXtBSW/keys/<Schlüsselname>.key` (derselbe Name wie am PC unter
+  `%LOCALAPPDATA%\neXtBSW\keys`), Besitzer `labcontrol`, Rechte `600` (`chmod 600 <Datei>`). LabControl und das
+  Aufspielen kopieren nie Schlüssel.
+
 ## Prüfling
 
 Der Prüfling ist das getestete Steuergerät (z. B. ein Steuergerät mit neXtBSW) an einem CAN-Interface.

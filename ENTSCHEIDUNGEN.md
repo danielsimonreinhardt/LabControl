@@ -6,6 +6,16 @@ Option, „Anmerkung“ die Notiz dazu. Neue Entscheidungen kommen oben unter �
 
 ## Einzelentscheidungen
 
+### PI-102 – Welche Freigabe braucht Flashen von außen? (15.12.2026)
+- **Wahl b:** Nur die bestehende Freigabe: Wer das Gerät steuern darf (Hauptschalter bzw. Verbund, „Steuern“ für das Gerät), darf es auch flashen.
+
+### PI-101 – Wie kommt die Hex-Datei auf den Pi? (15.12.2026)
+- **Wahl a:** Mit dem Auftrag: MCP-Werkzeug und REST-Aufruf schicken die Datei über den Verbund an den Besitzer, der die SHA-256-Summe prüft, sie ablegt und flasht.
+- **Anmerkung:** Es soll auch manuell möglich sein, update-fähige Geräte zu flashen. Dafür braucht es einen Eintrag im Einstellungs-Menü mit der Option, ein flashbares hex vom Netzlaufwerk auszuwählen
+
+### PI-100 – Wie kommt canflash auf den Pi? (15.12.2026)
+- **Wahl a:** Beim Aufspielen mitkopieren: `deploy_pi.ps1` kopiert einen festen Stand der neXtBSW-Werkzeuge vom PC auf den Pi (eigener Ordner, nicht im LabControl-Repo), die Python-Pakete kommen ins LabControl-venv, den Stand nennt jedes Flash-Ergebnis.
+
 ### PI-98 – Display-Schoner: Einstellung und Standard (01.12.2026)
 - **Wahl a:** Standard **10 min**; Einstellungen → Allgemein, „Display aus nach“ mit Aus, 1, 2, 5, 10, 15, 30, 60 min (nur im Touch-Profil sichtbar).
 

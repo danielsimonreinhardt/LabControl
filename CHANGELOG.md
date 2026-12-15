@@ -4,6 +4,56 @@ Alle nennenswerten Änderungen an der Labor-Steuerungs-App. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach
 Semantic Versioning (`lab_gui/version.py`).
 
+## [1.0.9] – 2026-12-15
+
+### Neu
+- **Geräte am eigenen CAN-Bus flashen (PI-100 a, PI-101 a, PI-102 b).** Zuerst der Batterie-Simulator: Der
+  Rechner, an dessen Bus er hängt (am Pi `can0`), flasht ihn selbst mit canflash aus neXtBSW. Am PC muss dafür
+  kein CAN-Adapter an diesem Bus stecken.
+  - **Ablauf:**
+    - Prüfen: verbunden, Ausgang AUS, kein Testablauf, keine Sicherheitsabschaltung, kein anderer Vorgang.
+    - Fernsteuerung AUS. Kommt der Simulator nicht in „Standby, Ausgang 0“, wird nicht geflasht.
+    - Kanal freigeben, canflash laufen lassen, Kanal zurücknehmen.
+    - Neue Firmware-Version aus 0x121 abwarten.
+    - Während des Flashens sendet LabControl kein 0x130. Das fehlende 0x121 löst keine Sicherheitsabschaltung
+      aus, denn während eines Testablaufs wird nie geflasht.
+  - **Ergebnis:** canflash-Ausgabe, Zeile „Check OK (CRC-32 …)“, Firmware vorher/nachher, Stand des
+    Werkzeug-Pakets und der Hinweis auf IO-131 (Kartenzustand räumen, bevor ein Prüfling angeschlossen wird).
+  - **REST:** `POST /api/v1/tiles/{id}/flash` mit Datei (Base64) und SHA-256, `GET /api/v1/flash/{id}`. Nur
+    diese Route nimmt große Rümpfe an (bis 8 MB), und das nur mit gültigem Token. Geräte des Verbund-Partners
+    (`@rechner/…`) reicht LabControl an den Partner weiter.
+  - **MCP:** `flash_device(device_id, hex_file)` liest die Datei auf dem eigenen Rechner und schickt sie mit,
+    `get_flash(flash_id)` fragt den Stand ab.
+  - **Von Hand:** Einstellungen → Geräte → **Gerät flashen …**, Datei vom Netzlaufwerk (`LABCONTROL/firmware`).
+  - **Freigabe:** dieselbe wie beim Bedienen (Hauptschalter bzw. Verbund, „Steuern“ für das Gerät).
+- **canflash am Pi (PI-100 a):** `deploy_pi.ps1 -Canflash <Ordner>` kopiert das Werkzeug-Paket aus neXtBSW nach
+  `~/nextbsw-tools`. Der Stand steht in `STAND.txt`. Schlüsseldateien im Paket brechen das Kopieren ab.
+  - canflash läuft mit dem Python von LabControl, wenn der Werkzeug-Ordner kein eigenes `.venv` hat. Dafür gibt
+    es neu `intelhex` und `PyYAML` in `requirements.txt`.
+  - socketcan-Kanäle gehen als Name an canflash (`--channel can0`), `--project` nennt das Projekt, weil neben
+    einer hochgeladenen Datei kein Build-Ordner liegt.
+  - **Abhängigkeit:** Das braucht ein canflash, das den Kanal als Text annimmt (neXtBSW-Aufgabe).
+
+### Geprüft
+- Ohne Hardware: neues `check_device_flash`.
+  - Ablauf mit nachgebildetem Worker und nachgebildetem canflash als echtem Unterprozess: Reihenfolge,
+    Check-Zeile, Firmware 0.5.7 → 0.5.8, Hinweis, Stand
+  - Ablehnungen: Ausgang an, Testablauf, schon ein Vorgang, falsche SHA-256, keine Firmware-Datei, kein
+    Standby (Kanal nie freigegeben), canflash scheitert (Kanal zurück)
+  - REST-Upload und Stand, Token vor großem Rumpf, andere Routen weiter höchstens 4 KB, Hauptschalter aus
+  - Weiterreichen an den Partner (Ablage)
+  - Dialog
+- Angepasst: `check_canflash` (socketcan mit Namen erlaubt, Python-Rückfall) und `check_network_share`
+  (21 MCP-Werkzeuge).
+- Ebenfalls grün: `check_translations`, `check_partner_link`, `check_partner_v2`, `check_partner_devices`,
+  `check_verbund_v4`, `check_verbund_read`, `check_io131`, `check_hardware_isolation`, `check_headless_run`,
+  `check_battsim`, `check_touch_ui`.
+- Nicht geprüft:
+  - Weiterreichen eines Uploads PC → Pi mit zwei echten Instanzen
+  - MCP-Werkzeug gegen ein echtes Gerät
+  - canflash am Pi (wartet auf die neXtBSW-Anpassung)
+  - Flashen am Gerät (nur mit Ja des Nutzers)
+
 ## [1.0.8] – 2026-12-15
 
 ### Neu

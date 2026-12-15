@@ -301,6 +301,14 @@ class PartnerLink(QObject):
 
     # -- Belegung und Lebenszeichen (PI-25 a, PI-26 a) -----------------------------
 
+    def client(self):
+        """Aktueller PartnerClient (None ohne Verbund). Zustandslos, auch aus dem Server-Thread nutzbar (Flashen,
+        1.0.9)."""
+        return self._client
+
+    def lease_id(self) -> str:
+        return self._lease_id
+
     def lease_active(self) -> bool:
         return bool(self._lease_id)
 

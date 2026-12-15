@@ -38,6 +38,8 @@ from microhil.driver import AOUT_COUNT, AOUT_MAX_MV, OUT_COUNT, RELAY_COUNT
 # Geraetearten, die ueberhaupt fernsteuerbar sind. CAN und Oszilloskop bleiben
 # bewusst draussen (siehe Modul-Docstring).
 CONTROL_KINDS = ("load", "psu", "hil", "fg", "battsim")
+# Geraetearten, die sich ueber Netzwerk/MCP flashen lassen (1.0.9, device_flash.FLASHABLE_KINDS)
+FLASH_KINDS = ("battsim",)
 # Geraetearten mit Erfassungen ueber Netzwerk/MCP (scope_api, Haekchen "Messen").
 SCOPE_KINDS = ("picoscope", "scpiscope")
 
