@@ -57,6 +57,8 @@ class RemoteAction:
     # ein Geraet, dessen Nennwerte (noch) nicht gemeldet wurden.
     rating_field: str = ""
     note: str = ""
+    # Lese-Aktion (1.0.8, IO-131): aendert am Geraet nichts, die Antwort traegt den Istwert in "reading"
+    reads: bool = False
 
 
 def _a(*args, **kwargs) -> RemoteAction:
@@ -143,6 +145,11 @@ REMOTE_ACTIONS: dict[str, dict[str, RemoteAction]] = {
         _a("BS_ALL_OFF", "Alle Zellen AUS"),
         _a("BS_RESET_FAIL", "FAIL zuruecksetzen",
            note="nach Ausfall der Fernsteuerung; danach Ausgang erneut einschalten"),
+        # 1.0.8 (IO-131): Lesen ueber den Verbund, damit ein Ablauf am Partner Zellspannungen pruefen kann
+        _a("BS_CELL_READ", "Zellspannung lesen", "V", channels=BATTSIM_CELL_COUNT, reads=True,
+           note="aendert nichts; Istwert der Zelle in 'reading' (V)"),
+        _a("BS_STACK_READ", "Stapelspannung lesen", "V", reads=True,
+           note="aendert nichts; Istwert in 'reading' (V)"),
     )},
 }
 
@@ -194,6 +201,8 @@ def describe(kind: str, ratings: dict | None = None, profile: str | None = None)
             item["channels"] = action.channels
         if action.note:
             item["note"] = action.note
+        if action.reads:
+            item["reads"] = True
         result.append(item)
     return result
 

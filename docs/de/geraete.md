@@ -490,6 +490,24 @@ stateDiagram-v2
     RESET an der Versorgungsplatine bringt jede Zelle für etwa 40 ms auf etwa 5,4 V, Netz-Einschalten auf bis zu
     2,3 V. Mit Prüfling am Zellabgriff weder RESET drücken noch einschalten.
 
+**Kartenzustand räumen (IO-131):** Nach jedem Einschalten und nach jedem Reset der Firmware (auch nach dem Flashen)
+können einzelne Zellen bei „aus“ etwa 5 V oder 0 V zeigen. Der Zustand hängt in den Karten. Fernsteuerung ein und
+aus räumt ihn nicht ab, eine echte Ansteuerung schon. Deshalb vor dem Anschließen einer BCU oder eines Prüflings
+den Ablauf **„IO-131 BattSim Kartenzustand raeumen“** fahren (gemeinsamer Ablauf-Ordner, erzeugt mit
+`tools/make_testcase_io131.py`):
+
+```mermaid
+flowchart LR
+  A["Bestätigen:<br/>kein Prüfling"] --> B["Fernsteuerung EIN<br/>alle Zellen 1,0 V, ein<br/>Ausgang EIN ~2 s"]
+  B --> C["Ausgang AUS<br/>Zellen AUS<br/>Fernsteuerung AUS"]
+  C --> D{"alle 14 Istwerte<br/>unter 0,8 V?"}
+  D -- ja --> E["bestanden:<br/>bereit zum Anschließen"]
+  D -- nein --> F["rot: nicht bereit,<br/>rote Schritte nennen die Zellen"]
+```
+
+Der Ablauf läuft am Pi oder vom PC aus über den Verbund. Zell- und Stapelspannung lassen sich dafür seit 1.0.8 auch
+über das Netz lesen (`BS_CELL_READ`, `BS_STACK_READ`).
+
 ## Prüfling
 
 Der Prüfling ist das getestete Steuergerät (z. B. ein Steuergerät mit neXtBSW) an einem CAN-Interface.

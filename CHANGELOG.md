@@ -4,6 +4,43 @@ Alle nennenswerten Änderungen an der Labor-Steuerungs-App. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach
 Semantic Versioning (`lab_gui/version.py`).
 
+## [1.0.8] – 2026-12-15
+
+### Neu
+- **Ablauf „IO-131 BattSim Kartenzustand raeumen“** (Safety, Regel vom 15.12.2026): räumt nach Einschalten oder
+  Flashen des Batterie-Simulators den Kartenzustand ab, bevor eine BCU oder ein Prüfling angeschlossen wird.
+  - **Ablauf:** Bestätigung „kein Prüfling angeschlossen“, 1 s Mithören, dann Fernsteuerung EIN, alle Zellen 1,0 V
+    und ein, Ausgang EIN etwa 2 s. Danach Ausgang, Zellen und Fernsteuerung aus.
+  - **Prüfung:** je Zelle ein Schritt „Istwert unter 0,8 V“ ohne Abbruch. Bestanden heißt bereit zum Anschließen,
+    rot nennt die Zellen. Ein Abbruch-Block schaltet Ausgang, Zellen und Fernsteuerung aus.
+  - Erzeugt mit `tools/make_testcase_io131.py <Ablauf-Ordner>`. Standard ist der Simulator am Pi, vom PC aus
+    gesehen.
+- **Lese-Aktionen über Netz und Verbund:** `BS_CELL_READ` (Kanal = Zelle) und `BS_STACK_READ` gehen jetzt über REST,
+  MCP (`control_device`) und den Verbund. Sie ändern nichts, die Antwort trägt den Istwert in `"reading"`. In der
+  Aktionsliste stehen sie mit `"reads": true`.
+  - Ein Ablauf am PC kann damit Zellspannungen am Pi-Simulator prüfen. Bisher scheiterte der Schritt mit „geht über
+    den Verbund nicht“.
+  - Kommt bei einer Lese-Aktion kein Wert zurück (z. B. älterer Partner), scheitert der Schritt bzw. der
+    MCP-Aufruf. Er wird nie mit 0 V weitergeprüft.
+- **Simulation:** Der nachgebildete Batterie-Simulator kann einen Kartenzustand nach dem Einschalten nachbilden
+  (`inject_card_residue`, in Läufen über `LABCONTROL_SIM_BATTSIM_RESIDUE`, nur im Simulationsmodus).
+
+### Geprüft
+- Ohne Hardware: neues `check_io131`. Es prüft die Ablaufdatei und fährt den Ablauf als `labcontrol run
+  --simulation` gegen den nachgebildeten Simulator mit dem Zustand vom 15.12. (Zelle 3: 4,97 V, Zelle 6: 4,59 V).
+  - räumbar: bestanden
+  - Karte hängt: rot mit genau Zelle 3 und 6
+  - Gegenprobe nur Fernsteuerung ein/aus: rot mit Zelle 3 und 6
+- Ohne Hardware: neues `check_verbund_read`. Es prüft Istwert in `reading` am echten ShareServer, Weitergabe über
+  PartnerLink und MCP-Durchreichung sowie „kein Istwert ⇒ Fehler“.
+- Ebenfalls grün: `check_network_share`, `check_partner_link`, `check_partner_v2`, `check_partner_devices`,
+  `check_verbund_v4`, `check_verbund_sync`, `check_battsim`, `check_battsim_tile`, `check_battsim_log`,
+  `check_headless_run`, `check_abort_block`, `check_confirm_wait`, `check_hardware_isolation`,
+  `check_translations`.
+- Nicht geprüft:
+  - Lauf vom PC über den Verbund mit zwei echten Instanzen
+  - Ablauf am Gerät (Gerätetest nur mit Ja des Nutzers)
+
 ## [1.0.7] – 2026-12-01
 
 ### Neu

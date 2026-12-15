@@ -71,6 +71,10 @@ class SimulatedBattSim:
         self.overload = False          # Ueberlast der Versorgung (fuer Tests)
         self.fail_reason = 0           # nur v2: Grund in 0x121 (bleibt bis zum Zuruecksetzen nach STANDBY)
         self._inject: int = 0          # nur v2: Grund, mit dem RUN beim naechsten Schritt in FAIL geht
+        # Kartenzustand nach Einschalten/Reset (IO-131, 1.0.8): Zelle -> Restspannung bei "aus", bis die Zelle
+        # einmal echt angesteuert wurde (sticky: bleibt auch dann stehen -- fuer den roten Fall)
+        self._residue: dict[int, float] = {}
+        self._residue_sticky = False
 
     # -- Gegenstelle am MockCanBus ------------------------------------------
 
@@ -111,6 +115,14 @@ class SimulatedBattSim:
         """Nur v2: in RUN geht die Nachbildung mit diesem FAIL-Grund nach FAIL (z. B. 5 oder 6)."""
         with self._lock:
             self._inject = int(reason)
+
+    def inject_card_residue(self, volts_by_cell: dict[int, float], sticky: bool = False) -> None:
+        """Wie nach dem Einschalten oder einem Reset der MCU (IO-131): Zellen (1-basiert) zeigen bei "aus" eine
+        Restspannung aus den Karten. Eine echte Ansteuerung (Zelle frei, Ausgang an, PWM laeuft) raeumt sie ab,
+        Fernsteuerung ein/aus nicht. sticky=True: bleibt trotz Ansteuerung stehen (Karte defekt)."""
+        with self._lock:
+            self._residue = {int(c) - 1: float(v) for c, v in volts_by_cell.items()}
+            self._residue_sticky = bool(sticky)
 
     # -- Auswertung fuer Tests ----------------------------------------------
 
@@ -198,7 +210,9 @@ class SimulatedBattSim:
 
     def _cell_voltage(self, i: int, noise: bool = True) -> float:
         if not self._cell_on(i):
-            return 0.0
+            return round(self._residue.get(i, 0.0), 3)
+        if not self._residue_sticky:
+            self._residue.pop(i, None)   # echte Ansteuerung raeumt den Kartenzustand ab (IO-131)
         v = min(max(self._setpoints[i], 0.0), 5.0)
         if self.firmware == "v2" and 0.0 < v < FLOOR_V:
             v = FLOOR_V

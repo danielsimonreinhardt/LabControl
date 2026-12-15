@@ -306,6 +306,7 @@ Alle Pfade beginnen mit `/api/v1`, Antworten sind JSON.
 | `GET /tiles/{id}` | ein Gerät mit Messwerten |
 | `GET /values[?tiles=id1,id2]` | Messwerte mehrerer Geräte, mit erlaubten Aktionen und Sperrgrund; `last_switch` = letzte erfolgreiche Schaltung je Aktion über LabControl als `{"age_s", "source"}` (Alter in s, Quelle z. B. `Kachel`, `Ablauf`, `MCP/REST`, `Verbund`; leer seit dem Start) |
 | `POST /tiles/{id}/actions` | eine Aktion, z. B. `{"action": "PSU_VOLT", "value": 5.0}` |
+| | Lese-Aktionen (in der Aktionsliste mit `"reads": true`, z. B. `BS_CELL_READ` mit `"channel": 3`) ändern nichts; der Istwert steht in `"reading"` |
 | `POST /all-off` | **ALLE AUS** |
 | `GET /testcases` | Abläufe im gemeinsamen Ordner `testcases/` |
 | `POST /runs` | Lauf starten: `{"testcase": "ladetest.json", "vars": {…}, "variant": "…"}` |
@@ -391,7 +392,7 @@ LabControl auf einem **anderen Rechner**: dessen Adresse eintragen (z. B. `http:
 | `get_status` | Version, Sperrzustand, Watchdog, ob dieser Zugang steuern darf |
 | `list_devices` | freigegebene Geräte mit Messwerten, erlaubten Aktionen und Sperrgrund |
 | `read_device` | Messwerte eines Geräts (Gegenprüfen nach dem Schreiben) |
-| `control_device` | eine Aktion (`PSU_VOLT`, `PSU_OUT_ON`, `CURR`, `HIL_RELAY_ON` …); `ok: true` = Gerät hat den Befehl angenommen |
+| `control_device` | eine Aktion (`PSU_VOLT`, `PSU_OUT_ON`, `CURR`, `HIL_RELAY_ON` …); `ok: true` = Gerät hat den Befehl angenommen. `BS_CELL_READ`/`BS_STACK_READ` lesen nur und liefern `reading` (V) |
 | `all_off` | ALLE AUS – geht immer |
 | `list_testcases` | gespeicherte Abläufe und letzte Läufe |
 | `run_testcase` | Ablauf starten, optional mit Variablen und `variant`; liefert die Lauf-ID |

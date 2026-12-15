@@ -595,6 +595,13 @@ def _parse_body(body: bytes) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def _reading(definition, result: RemoteResult) -> dict:
+    """Lese-Aktion (remote_actions.RemoteAction.reads): Istwert als "reading" in die Antwort."""
+    if getattr(definition, "reads", False) and result.status == "ok" and result.value is not None:
+        return {"reading": float(result.value)}
+    return {}
+
+
 def _result_response(result: RemoteResult, ok_payload: dict) -> Response:
     """Uebersetzt das Ergebnis des Executors in eine HTTP-Antwort."""
     if result.status == "ok":
@@ -672,6 +679,7 @@ def _tile_action(snapshot: dict, device_id: str, body: bytes, executor, client: 
     return _result_response(result, {"device": device_id, "action": action,
                                      **({"value": value} if definition.needs_value else {}),
                                      **({"channel": channel} if definition.channels else {}),
+                                     **_reading(definition, result),
                                      **({"message": result.message} if result.message else {})})
 
 
@@ -712,6 +720,7 @@ def _partner_tile_action(snapshot: dict, tile: dict, body: bytes, executor, clie
     return _result_response(result, {"device": tile["id"], "action": action,
                                      **({"value": value} if definition.needs_value else {}),
                                      **({"channel": channel} if definition.channels else {}),
+                                     **_reading(definition, result),
                                      **({"message": result.message} if result.message else {})})
 
 

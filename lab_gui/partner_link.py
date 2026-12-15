@@ -111,6 +111,10 @@ class PartnerLink(QObject):
         self._connected = False
         self._reason = "aus"
         self._request_ids = itertools.count(1)
+        # Istwerte von Lese-Aktionen (1.0.8, IO-131): Anfrage-Nr. -> "reading" der Antwort; im Bedien-Thread
+        # gesetzt, VOR action_finished, und im GUI-Thread mit take_reading() abgeholt
+        self._readings: dict[int, float] = {}
+        self._readings_lock = threading.Lock()
         # Belegung: ID (vom Befehls-Thread gelesen -- Zuweisung einer str ist atomar), Generation gegen
         # verspaetete Antworten, Stopp-Ereignis des Lebenszeichen-Threads
         self._lease_id = ""
@@ -260,7 +264,13 @@ class PartnerLink(QObject):
                 logger.warning("%s -> unbestätigt (Gerät hat nicht rechtzeitig geantwortet)", what)
                 self.action_finished.emit(request_id, device_id, action, False, "unbestätigt, Werte prüfen")
             else:
-                logger.info("%s -> ok", what)
+                reading = payload.get("reading")
+                if isinstance(reading, (int, float)) and not isinstance(reading, bool):
+                    with self._readings_lock:
+                        self._readings[request_id] = float(reading)
+                    logger.info("%s -> ok (%g)", what, reading)
+                else:
+                    logger.info("%s -> ok", what)
                 self.action_finished.emit(request_id, device_id, action, True, str(payload.get("message") or ""))
 
     # -- Bedienen ----------------------------------------------------------------
@@ -274,6 +284,11 @@ class PartnerLink(QObject):
         request_id = next(self._request_ids)
         self._actions.put((request_id, device_id, action, value, channel, label))
         return request_id
+
+    def take_reading(self, request_id: int) -> float | None:
+        """Istwert einer Lese-Aktion (Feld "reading" der Antwort), einmal abholbar; None ohne Wert."""
+        with self._readings_lock:
+            return self._readings.pop(request_id, None)
 
     def send_meta(self, device_id: str, meta: dict, label: str = "") -> int:
         """Name/Kachelfarbe eines Partnergeraets beim Besitzer aendern (PI-43 b); gleiche Reihe wie die

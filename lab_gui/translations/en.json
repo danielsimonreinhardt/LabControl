@@ -1333,5 +1333,6 @@
   "Mehr als {mb} MB warten lokal aufs Netzlaufwerk ({reason}) -- Netzlaufwerk prüfen": "More than {mb} MB waiting locally for the network drive ({reason}) -- check the network drive",
   "Display aus nach:": "Display off after:",
   "nie": "never",
-  "{n} min": "{n} min"
+  "{n} min": "{n} min",
+  "kein Istwert vom Partner": "no reading from the partner"
 }

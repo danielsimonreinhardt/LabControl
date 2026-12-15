@@ -145,6 +145,9 @@ Vorgehen:
   (BS_CELL_VOLT/BS_ALL_VOLT) und Freigaben (BS_CELL_ON/BS_ALL_ON), zuletzt BS_OUT_ON. Ueber dem
   Grenzwert je Zelle (Feld voltage_limit) wird abgelehnt. Istwerte in cellN_voltage, Zustand in
   status ('Fernsteuerung' im Betrieb; 'FAIL' -> BS_RESET_FAIL, danach BS_OUT_ON erneut).
+  BS_CELL_READ channel=Zelle und BS_STACK_READ lesen nur (Istwert in 'reading', V); vor einem
+  Pruefling-Anschluss nach jedem Einschalten oder Flashen den Ablauf 'IO-131 BattSim Kartenzustand
+  raeumen' fahren (kein Pruefling angeschlossen).
   Neue Firmware (BattSimFW, Statusbotschaft 0x121): fail_reason nennt den Grund ('Timeout 0x130',
   'Ueberlast 48 V', 'Strommessung ungueltig', 'Ueberspannung Zelle' ...), controller = Regler 1/0,
   supply_current in A, cellN_status = Kanalstatus (u. a. 'OL' = open load: Sollwert unter
@@ -310,7 +313,9 @@ def control_device(device_id: str, action: str, value: float | None = None,
                 (bei Rechteck bleibt das Geraet bei 50 %), sonst abgelehnt -- die Form wird nie still umgeschaltet.
                 Generator im UNI-T-Oszilloskop ('...:AWG1'): nur channel=1, dazu FG_MODE_*, FG_MOD_*, FG_AM_DEPTH,
                 FG_FM_DEV, FG_FSK_*, FG_SWEEP_*, FG_LOAD (Ohm) -- siehe list_devices 'actions'.
-    'value' nur bei Aktionen mit Wert, 'channel' nur beim microHIL und Funktionsgenerator. Bei Erfolg kommt 'ok': true zurueck
+      Batterie-Simulator  BS_* (siehe list_devices); Lese-Aktionen BS_CELL_READ channel=1..14 und BS_STACK_READ
+                aendern nichts und liefern den Istwert in 'reading' (V).
+    'value' nur bei Aktionen mit Wert, 'channel' nur beim microHIL, Funktionsgenerator und Batterie-Simulator. Bei Erfolg kommt 'ok': true zurueck
     (das Geraet hat bestaetigt); mit 'status': 'pending' ist der Befehl unterwegs, sein Ausgang aber
     unbekannt -- dann mit read_device nachsehen. Fehler kommen als Werkzeugfehler mit Hinweis."""
     payload: dict = {"action": action}

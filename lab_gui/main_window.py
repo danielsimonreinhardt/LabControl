@@ -69,7 +69,7 @@ from partner_passthrough import LEASE_RUN as CLAUDE_LEASE_RUN, PartnerPassthroug
 from partner_devices import PartnerDevices
 from share_remote import RemoteBridge
 from share_server import ShareServer, is_verbund_client
-from testcase_model import TestStep, is_arb_action
+from testcase_model import READ_ACTIONS, TestStep, is_arb_action
 from testcase_tab import TestcaseTab
 from theme import METRICS, PANEL_COLOR_ORDER, Palette, ThemeManager, no_own_background
 from timeline_tab import TimelineTab
@@ -1084,13 +1084,18 @@ class MainWindow(QMainWindow):
             self._test_runner.abort(tr("Verbund: Verbindung zu {name} verloren ({reason}) – Ablauf abgebrochen",
                                        name=self._partner.name(), reason=tr(reason)))
 
-    def _on_partner_action_finished(self, request_id: int, _device_id: str, _action: str,
+    def _on_partner_action_finished(self, request_id: int, _device_id: str, action: str,
                                     ok: bool, message: str) -> None:
         if not request_id or request_id != self._pending_partner_req:
             return
         self._pending_partner_req = 0
+        reading = self._partner.take_reading(request_id)
+        if ok and action in READ_ACTIONS and reading is None:
+            # Lese-Aktion ohne Istwert (1.0.8, IO-131): nie mit 0 weiterpruefen
+            ok, message = False, "kein Istwert vom Partner"
         self._test_runner.on_action_completed(
-            ok, "" if ok else tr("{name}: {message}", name=self._partner.name(), message=tr(message)), 0.0)
+            ok, "" if ok else tr("{name}: {message}", name=self._partner.name(), message=tr(message)),
+            reading if reading is not None else 0.0)
 
     def _send_partner_test_action(self, remote_id: str, device_id: str, kind: str, action: str,
                                   value: float, channel: int) -> None:
