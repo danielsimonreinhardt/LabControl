@@ -276,7 +276,7 @@ Fünf Reiter; alles wird sofort übernommen und in `settings.json` gespeichert.
 | Reiter | Inhalt | Details |
 |---|---|---|
 | **Allgemein** | Simulationsmodus, Dark Mode, Touch-Bedienung, Desktop-Benachrichtigungen, Kachelfarben, nicht verbundene Geräte ausblenden, Sprache, Netzlaufwerk, Anforderungsregister, Hilfe (Fragezeichen) | unten, [Schnellstart](schnellstart.md#gemeinsamer-ordner-netzlaufwerk), [Testabläufe](testablaeufe.md) |
-| **Geräte** | Nicht verbundene Geräte löschen, Alle Geräte löschen, Oszilloskope im Netzwerk (SCPI), J-Link, Firmware des microHIL, Messmittel, Prüfling (UDS/XCP, Flashen) | [Geräte einrichten](geraete.md), [Prüfling](pruefling.md) |
+| **Geräte** | Gerät entfernen …, Nicht verbundene Geräte löschen, Alle Geräte löschen, Generator suchen …, Oszilloskope im Netzwerk (SCPI), J-Link, Firmware des microHIL, Messmittel, Prüfling (UDS/XCP, Flashen) | [Geräte einrichten](geraete.md), [Prüfling](pruefling.md) |
 | **CAN-Bus** | CAN-Interfaces mit Kanal, Bitrate, Bezeichnung, DBC-Datei und „Gerät am Bus“ | [Geräte einrichten](geraete.md) |
 | **Sicherheit** | Grenzwerte je Netzteil und Last, Verriegelung Netzteil/Last | [Sicherheit](#sicherheit) |
 | **Netzwerk** | Freigabe im lokalen Netzwerk, Claude (MCP) darf steuern, Port, Token, gekoppelte Programme, Freigaben je Gerät, Verbund | [Automatisierung](automatisierung.md), [Raspberry Pi und Verbund](pi-verbund.md) |

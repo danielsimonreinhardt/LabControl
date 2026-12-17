@@ -684,6 +684,12 @@ time-window-limited ring buffer of the live charts.
   (nor does an empty, unmounted mount point). The environment variable
   `LABCONTROL_NETWORK_DIR` takes precedence over this field. Without an
   entry everything stays local as before.
+- **Remove device …**: forgets a single device that is currently not
+  connected (chosen from a list). A function generator also loses its
+  remembered port.
+- **Find generator …**: looks for a function generator on a chosen CH340
+  port once. On its own, LabControl opens only ports where a generator was
+  already detected.
 - **Delete disconnected devices**: forgets only the devices that are
   currently not connected (greyed-out tiles), including names, safety
   limits, panel colors and network sharing. Connected devices stay

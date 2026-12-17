@@ -423,6 +423,20 @@ def _resolve_device_ids(kind: str, infos: list) -> dict[str, object]:
     return result
 
 
+def fg_ports_from_known(device_ids) -> dict[str, str]:
+    """Einmalige Uebernahme beim ersten Start mit PI-104 a (1.0.11): Ports der schon bekannten CH340-Generatoren
+    (JDS2915 "fg:COM21", MHS-5200A "fg:mhs5200a-COM5") -> Port-Schluessel -> device_id. Generatoren im
+    Oszilloskop (":AWG1") und Partner-Geraete ("@...") haengen an keinem CH340."""
+    result: dict[str, str] = {}
+    for device_id in device_ids:
+        if not device_id.startswith("fg:") or ":AWG" in device_id or device_id == SIM_FG_ID:
+            continue
+        rest = device_id.split(":", 1)[1]
+        prefix = f"{mhs_driver.PROFILE}-"
+        result[rest[len(prefix):] if rest.startswith(prefix) else rest] = device_id
+    return result
+
+
 def _port_fallback_id(info) -> str:
     """Ersatz-ID ohne eindeutige Seriennummer. Windows: COM-Name (bleibt je
     Geraet und USB-Buchse gleich, z.B. "psu:COM6"). Linux (Raspberry Pi,
@@ -556,6 +570,12 @@ class DeviceWorker(QObject):
     _reconnect_done = Signal(str, str, object, str)
 
     fg_connected = Signal(str, bool)         # device_id, online
+    # PI-104 a (1.0.11): Generator an einem CH340-Port erkannt -- Port-Schluessel (_port_fallback_id), device_id.
+    # MainWindow merkt sich den Port (settings.fg_ports); nur gemerkte Ports werden automatisch geoeffnet.
+    fg_port_learned = Signal(str, str)
+    # Ergebnis von search_fg_port: Port (COM-Name bzw. /dev/...), gefunden, device_id bzw. Grund
+    # ("simulation", "missing", "no_generator", "busy" -- uebersetzt MainWindow)
+    fg_search_finished = Signal(str, bool, str)
     # device_id, Zustand als dict: {"outputs": [bool, bool], "channels":
     # [{"waveform", "frequency", "amplitude", "offset", "duty"} x2], "phase"}.
     # Ein dict statt vieler Einzelsignale, weil der Generator kein schnell
@@ -575,8 +595,14 @@ class DeviceWorker(QObject):
     battsim_state = Signal(str, object)
 
     def __init__(self, simulation_mode: bool = False, can_configs: list[dict] | None = None,
-                 scpi_scopes: list[str] | None = None) -> None:
+                 scpi_scopes: list[str] | None = None, fg_ports: dict | None = None) -> None:
         super().__init__()
+        # PI-104 a: CH340-Ports, an denen schon ein Generator erkannt wurde (Port-Schluessel -> device_id). Nur
+        # diese oeffnet die automatische Suche; ein fremdes Geraet am CH340 (Board-Konsole) bleibt unberuehrt.
+        # None = keine Einschraenkung (nur fuer Pruefskripte; MainWindow uebergibt immer die gemerkten Ports).
+        self._fg_ports: dict[str, str] | None = dict(fg_ports) if fg_ports is not None else None
+        # Von Hand gesuchte Ports (search_fg_port): Kandidaten-ID -> Port
+        self._fg_manual: dict[str, str] = {}
         # SCPI-Oszilloskope: device_id -> VISA-Ressource aus den Einstellungen
         # (settings.scpi_scopes), Erreichbarkeit und Geraeteinfo.
         self._scpi_resources: dict[str, str] = {}
@@ -1620,6 +1646,8 @@ class DeviceWorker(QObject):
         for device_id, info in candidates.items():
             if device_id in self._fgs or info.device in busy_ports:
                 continue
+            if self._fg_ports is not None and _port_fallback_id(info) not in self._fg_ports:
+                continue   # PI-104 a: unbekannter CH340-Port -- nur "Generator suchen …" oeffnet ihn
             if self._fg_probe_after.get(info.device, 0.0) > now:
                 continue
             self._submit_reconnect("fg", device_id, self._fg_connect_job, info.device)
@@ -1650,7 +1678,35 @@ class DeviceWorker(QObject):
             if candidate is not None:
                 candidate.close()
             candidate = None
-        self._reconnect_done.emit("fg", device_id, candidate, "")
+        self._reconnect_done.emit("fg", device_id, candidate, port)   # Port: zum Merken (PI-104 a)
+
+    @Slot(dict)
+    def set_fg_ports(self, ports: dict) -> None:
+        """Gemerkte Generator-Ports (settings.fg_ports, PI-104 a) -- z. B. nach "Entfernen" eines Generators."""
+        self._fg_ports = dict(ports)
+
+    @Slot(str)
+    def search_fg_port(self, port: str) -> None:
+        """Einmalige Suche an EINEM vom Nutzer gewaehlten CH340-Port ("Generator suchen …", PI-104 a).
+        Ergebnis ueber fg_search_finished; ein gefundener Generator wird ueber fg_port_learned gemerkt."""
+        if self._simulation_mode:
+            self.fg_search_finished.emit(port, False, "simulation")
+            return
+        info = next((i for i in JDS66xx.discover_ports() if i.device == port), None)
+        if info is None:
+            self.fg_search_finished.emit(port, False, "missing")
+            return
+        device_id = next(d for d, i in _resolve_device_ids("fg", [info]).items())
+        if device_id in self._fgs or mhs_driver.device_id_for(device_id) in self._fgs:
+            self.fg_search_finished.emit(port, True, device_id)
+            return
+        self._fg_manual[device_id] = port
+        self._fg_probe_after.pop(port, None)
+        self._submit_reconnect("fg", device_id, self._fg_connect_job, port)
+
+    def _fg_port_key(self, port: str) -> str | None:
+        info = next((i for i in JDS66xx.discover_ports() if i.device == port), None)
+        return _port_fallback_id(info) if info is not None else None
 
     def _fg_connected_now(self, device_id: str, gen) -> None:
         """Generator steht in self._fgs: melden und den Zustand zeigen."""
@@ -1891,6 +1947,9 @@ class DeviceWorker(QObject):
             return
         pending_kind = "fg" if kind == "fg_rejected" else kind
         self._reconnect_pending.discard(f"{pending_kind}/{device_id}")
+        manual_port = self._fg_manual.pop(device_id, None) if kind in ("fg", "fg_rejected") else None
+        if manual_port is not None and candidate is None:
+            self.fg_search_finished.emit(manual_port, False, "no_generator" if kind == "fg_rejected" else "busy")
         if kind == "fg_rejected":
             self._fg_probe_after[port] = time.monotonic() + FG_REPROBE_INTERVAL_S
             _log_repeating(f"fg_rejected/{port}", logging.INFO,
@@ -1898,8 +1957,15 @@ class DeviceWorker(QObject):
             return
         if candidate is None:
             return
+        port_key = self._fg_port_key(port) if kind == "fg" and port else None
         if kind == "fg" and isinstance(candidate, mhs_driver.MHS5200A):
             device_id = mhs_driver.device_id_for(device_id)
+        if kind == "fg" and port_key and (self._fg_ports is None or self._fg_ports.get(port_key) != device_id):
+            if self._fg_ports is not None:
+                self._fg_ports[port_key] = device_id
+            self.fg_port_learned.emit(port_key, device_id)
+        if manual_port is not None:
+            self.fg_search_finished.emit(manual_port, True, device_id)
         registry = {"load": self._loads, "psu": self._psus, "fg": self._fgs}[kind]
         if device_id in registry:
             candidate.close()   # inzwischen anderweitig verbunden

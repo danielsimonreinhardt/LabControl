@@ -203,10 +203,18 @@ class _PortFactory:
         self.ports: dict[str, FakeMhsPort] = {}
         self.opened: list[tuple[str, int]] = []
 
-    def __call__(self, port: str, baudrate: int = 9600, timeout=None, rtscts: bool = False, **_kw):
-        self.opened.append((port, baudrate))
-        fake = self.ports.setdefault(port, FakeMhsPort())
-        fake.port = port
+    def __call__(self, port=None, baudrate: int = 9600, timeout=None, rtscts: bool = False, **_kw):
+        # open_quiet (PI-105 a): erst ohne Port anlegen, Port setzen, dann open()
+        factory = self
+        fake = FakeMhsPort()
+
+        def open_() -> None:
+            factory.opened.append((fake.port, baudrate))
+            factory.ports[fake.port] = fake
+        fake.open = open_
+        if port is not None:
+            fake.port = port
+            open_()
         return fake
 
 

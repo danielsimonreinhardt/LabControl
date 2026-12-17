@@ -49,8 +49,8 @@ flowchart LR
   auf der Seite **Steuerung**.
 - Geräte, die du an PC und Raspberry Pi nutzt, auf beiden Rechnern **gleich benennen**. Dann findet ein
   Testablauf das Gerät auch am anderen Rechner (siehe [Raspberry Pi und Verbund](pi-verbund.md)).
-- Aufräumen in **Einstellungen → Geräte** (siehe unten): **Nicht verbundene Geräte löschen** vergisst fehlende
-  Geräte, **Alle Geräte löschen** alle.
+- Aufräumen in **Einstellungen → Geräte** (siehe unten): **Gerät entfernen …** vergisst ein einzelnes, nicht
+  verbundenes Gerät, **Nicht verbundene Geräte löschen** alle fehlenden, **Alle Geräte löschen** alle.
 
 ## Einstellungen → Geräte
 
@@ -58,7 +58,7 @@ flowchart LR
 
 | Bereich (von oben nach unten) | Inhalt |
 |---|---|
-| Geräteverwaltung | Nicht verbundene Geräte löschen, Alle Geräte löschen |
+| Geräteverwaltung | Gerät entfernen …, Nicht verbundene Geräte löschen, Alle Geräte löschen, Generator suchen … |
 | Oszilloskope im Netzwerk (SCPI) | IP-Adressen der LAN-Oszilloskope, mehrere durch Komma getrennt |
 | J-Link | J-Link verwenden, Zielbaustein, Schnittstelle, Takt, Seriennummer, J-Link Commander |
 | Geräte-Info | je microHIL die Firmware-Version |
@@ -132,17 +132,21 @@ stateDiagram-v2
 
 - **Anschluss:** USB (CH340, 115200 Baud). Zweikanalige DDS-Generatoren von Joy-IT/JUNTEK, geprüft mit dem
   JDS2915 (15 MHz).
-- **Erkennung:** Den CH340 nutzen viele Boards, deshalb erst eine Kennungsabfrage:
+- **Erkennung:** Den CH340 nutzen viele Boards, z. B. die Konsole eines Eval Boards. LabControl öffnet deshalb von
+  selbst nur Ports, an denen schon einmal ein Generator erkannt wurde. Einen neuen Generator findest du einmalig mit
+  **Einstellungen → Geräte → Generator suchen …**; der Port wird dann gemerkt.
 
 ```mermaid
 flowchart LR
-  P["CH340-Port"] --> Q{"Antwort auf<br/>Kennungsabfrage?"}
-  Q -- ja --> FG["Funktionsgenerator"]
+  N["neuer CH340-Port"] -- "Generator suchen …" --> Q
+  K["gemerkter Port"] --> Q{"Antwort auf<br/>Kennungsabfrage?"}
+  Q -- ja --> FG["Funktionsgenerator<br/>Port gemerkt"]
   Q -- nein --> W["30 s warten"] --> Q
 ```
 
 Ein ausgeschalteter Generator hat seinen COM-Port trotzdem. Nach dem Einschalten dauert die Erkennung daher bis
-zu 30 s.
+zu 30 s. LabControl öffnet CH340-Ports mit DTR und RTS aus, damit ein fremdes Gerät am Port nicht zurückgesetzt
+wird. **Gerät entfernen …** löscht den Generator samt gemerktem Port.
 
 **Kachel** „Funktionsgenerator (JDS66xx)“, je Kanal:
 

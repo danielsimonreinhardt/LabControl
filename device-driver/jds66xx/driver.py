@@ -33,6 +33,22 @@ try:   # Linux: ein abgezogener USB-Adapter meldet tcflush/tcsetattr als termios
 except ImportError:   # Windows
     SERIAL_ERRORS = (serial.SerialException, OSError)
 
+def open_quiet(port: str, **kwargs) -> "serial.Serial":
+    """Oeffnet einen seriellen Port mit DTR und RTS AUS (PI-105 a, 1.0.11).
+
+    pyserial setzt beim Oeffnen sonst beide Leitungen aktiv. Haengt an einem CH340 statt eines Generators
+    ein fremdes Geraet, dessen DTR/RTS an einer Reset-Leitung liegt (Board-Konsole), loeste schon das
+    Oeffnen einen Reset aus. Mit rtscts=True steuert die Hardware RTS selbst -- dann bleibt nur DTR aus.
+    Der Port wird erst nach dem Setzen der Leitungen geoeffnet (serial.Serial ohne port oeffnet nicht)."""
+    ser = serial.Serial(**kwargs)
+    ser.dtr = False
+    if not kwargs.get("rtscts"):
+        ser.rts = False
+    ser.port = port
+    ser.open()
+    return ser
+
+
 # Generischer WCH-CH340-Wandler. ACHTUNG: dieselbe VID/PID tragen viele fremde
 # Geraete (Arduino-Klone, Entwicklungsboards, ...) -- ein Treffer heisst NICHT,
 # dass ein Funktionsgenerator daran haengt. Deshalb gilt ein Port erst nach
@@ -183,7 +199,7 @@ def check_phase(degrees: float) -> None:
 
 class JDS66xx:
     def __init__(self, port: str, baudrate: int = DEFAULT_BAUDRATE, timeout: float = 1.0):
-        self._ser = serial.Serial(port=port, baudrate=baudrate, timeout=timeout)
+        self._ser = open_quiet(port, baudrate=baudrate, timeout=timeout)
         self._ser.reset_input_buffer()
 
     # -- Discovery -----------------------------------------------------------

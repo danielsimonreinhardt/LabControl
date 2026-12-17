@@ -86,6 +86,9 @@ class FakeSerial:
         self.port = port
         self._pending = b""
 
+    def open(self) -> None:   # jds66xx.driver.open_quiet
+        pass
+
     def reset_input_buffer(self) -> None:
         self._pending = b""
 

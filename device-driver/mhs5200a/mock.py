@@ -30,6 +30,9 @@ class FakeMhsPort:
         self.log: list[str] = []
         self._reply = b""
 
+    def open(self) -> None:   # jds66xx.driver.open_quiet: Port erst nach DTR/RTS oeffnen
+        pass
+
     def reset_input_buffer(self) -> None:
         self._reply = b""
 

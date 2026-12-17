@@ -778,6 +778,8 @@ class SettingsTab(QWidget):
     # Wie reset_devices_requested, aber nur fuer Geraete, die gerade NICHT
     # verbunden sind (main_window._on_remove_offline_devices_requested).
     remove_offline_devices_requested = Signal()
+    remove_device_requested = Signal()   # "Gerät entfernen …" -- ein einzelnes, nicht verbundenes Gerät (PI-106 a)
+    fg_search_requested = Signal()       # "Generator suchen …" -- einen CH340-Port einmal absuchen (PI-104 a)
 
     # Netzwerk-Freigabe (siehe share_server.py). Wie ueberall im
     # Einstellungen-Tab: nur melden, Settings fasst dieser Tab nie an.
@@ -972,7 +974,14 @@ class SettingsTab(QWidget):
         self._remove_offline_button.clicked.connect(self._on_remove_offline_clicked)
         self._reset_devices_button = IconButton("mdi.delete-forever-outline", "", text=" ")
         self._reset_devices_button.clicked.connect(self._on_reset_devices_clicked)
-        layout.addLayout(_button_row(self._remove_offline_button, self._reset_devices_button))
+        # PI-106 a / PI-104 a (1.0.11): einzelnes Geraet entfernen; Generator nur auf Wunsch an neuem Port suchen
+        self._remove_device_button = IconButton("mdi.delete-outline", "", text=" ")
+        self._remove_device_button.clicked.connect(self.remove_device_requested)
+        self._fg_search_button = IconButton("mdi.magnify", "", text=" ")
+        self._fg_search_button.clicked.connect(self.fg_search_requested)
+        layout.addLayout(_button_row(self._remove_device_button, self._remove_offline_button,
+                                     self._reset_devices_button))
+        layout.addLayout(_button_row(self._fg_search_button))
 
         layout.addWidget(_separator())
 
@@ -1480,6 +1489,8 @@ class SettingsTab(QWidget):
         self._help_button.setToolTip(tr("Öffnet das Benutzerhandbuch"))
         self._remove_offline_button.setText(tr("Nicht verbundene Geräte löschen"))
         self._device_flash_button.setText(tr("Gerät flashen …"))
+        self._remove_device_button.setText(tr("Gerät entfernen …"))
+        self._fg_search_button.setText(tr("Generator suchen …"))
         self._remove_offline_button.setToolTip(
             tr(
                 "Vergisst alle Geräte, die gerade nicht verbunden sind, samt Namen, "
