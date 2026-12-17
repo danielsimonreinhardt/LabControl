@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFrame,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -46,6 +47,7 @@ from dashboard_window import DashboardWindow
 from device_registry import KIND_DISPLAY, DeviceRegistry
 from device_worker import (
     REASON_WINDOW_CLOSE, SIM_BATTSIM_ID, SIM_CAN_ID, DeviceWorker, battsim_device_id, can_device_id,
+    fg_ports_from_known,
 )
 from i18n import Translator, tr
 from instruments import Instruments
@@ -116,6 +118,7 @@ class MainWindow(QMainWindow):
     # seit 0.58.0 ueber die RunSession (run_session.py).
     # id, device_id, kind, action, value, channel, Herkunft (MCP/REST, Programm, Verbund -- PI-77 a)
     _dispatch_share_action = Signal(int, str, str, str, float, int, str)
+    _search_fg_port = Signal(str)   # "Generator suchen …" -> DeviceWorker.search_fg_port (PI-104 a)
 
     # An den DeviceWorker weitergereichte Sicherheitsabschaltung (Watchdog-Trip,
     # Stop-Button, Schrittfehler, manueller Panic-Button) -- eigenes Signal aus
@@ -348,12 +351,21 @@ class MainWindow(QMainWindow):
 
     def _setup_worker(self) -> None:
         self._thread = QThread(self)
+        fg_ports = self._settings.fg_ports
+        if fg_ports is None:   # erster Start mit PI-104 a: bekannte Generatoren behalten ihren Port
+            fg_ports = fg_ports_from_known(device_id for _kind, device_id, _label in self._registry.known_devices())
+            self._settings.set_fg_ports(fg_ports)
         self._worker = DeviceWorker(
             simulation_mode=self._settings.simulation_mode,
             can_configs=self._settings.can_configs,
             scpi_scopes=self._settings.scpi_scopes,
+            fg_ports=fg_ports,
         )
         self._worker.moveToThread(self._thread)
+        self._worker.fg_port_learned.connect(self._settings.learn_fg_port)
+        self._settings.fg_ports_changed.connect(self._worker.set_fg_ports)
+        self._worker.fg_search_finished.connect(self._on_fg_search_finished)
+        self._search_fg_port.connect(self._worker.search_fg_port)
         # PI-77 a: letzte Schaltung je Geraet/Aktion -- der Verbund-Partner liest sie ueber die Freigabe mit
         self._live_state.switch_log = self._worker.switch_log
 
@@ -1730,6 +1742,8 @@ class MainWindow(QMainWindow):
         self.settings_tab.reset_devices_requested.connect(self._on_reset_devices_requested)
         self.settings_tab.remove_offline_devices_requested.connect(
             self._on_remove_offline_devices_requested)
+        self.settings_tab.remove_device_requested.connect(self._on_remove_device_requested)
+        self.settings_tab.fg_search_requested.connect(self._on_fg_search_requested)
 
         self.settings_tab.set_can_configs(self._settings.can_configs)
         self.settings_tab.can_configs_changed.connect(self._settings.set_can_configs)
@@ -1851,6 +1865,64 @@ class MainWindow(QMainWindow):
                 self._registry.forget(device_id)
                 self._forget_device(device_id)
 
+    def _on_remove_device_requested(self) -> None:
+        """"Gerät entfernen …" (PI-106 a): EIN nicht verbundenes Geraet waehlen und vergessen -- wie "Nicht
+        verbundene Geraete loeschen", nur fuer dieses. Ein Generator verliert dabei seinen gemerkten Port; die
+        Suche oeffnet ihn danach nicht mehr (PI-104 a)."""
+        online_ids = set().union(*self._online_devices.values())
+        offline = [(label, device_id) for _kind, device_id, label in self._registry.known_devices()
+                   if device_id not in online_ids]
+        if not offline:
+            self.statusBar().showMessage(tr("Keine nicht verbundenen Geräte vorhanden"), 5000)
+            return
+        items = [f"{label} ({device_id})" if label and label != device_id else device_id for label, device_id in offline]
+        choice, ok = QInputDialog.getItem(self, tr("Gerät entfernen"), tr("Gerät:"), items, 0, False)
+        if not ok or choice not in items:
+            return
+        label, device_id = offline[items.index(choice)]
+        if QMessageBox.question(self, tr("Gerät entfernen"), tr("{name} entfernen?", name=choice)) \
+                != QMessageBox.StandardButton.Yes:
+            return
+        if device_id in set().union(*self._online_devices.values()):   # inzwischen verbunden
+            return
+        self._registry.forget(device_id)
+        self._settings.forget_device_settings(device_id)
+        self._forget_device(device_id)
+        logger.info("Geraet entfernt: %s", device_id)
+        self.statusBar().showMessage(tr("{name} entfernt", name=label or device_id), 5000)
+
+    def _on_fg_search_requested(self) -> None:
+        """"Generator suchen …" (PI-104 a): einen CH340-Port waehlen, den die automatische Suche nicht oeffnet."""
+        from jds66xx.driver import JDS66xx
+        try:
+            infos = JDS66xx.discover_ports()
+        except Exception:  # noqa: BLE001 -- Port-Liste ist hier nur ein Angebot
+            infos = []
+        if not infos:
+            self.statusBar().showMessage(tr("Kein CH340-Port vorhanden"), 5000)
+            return
+        items = [f"{info.device} – {info.description}" if getattr(info, "description", "") else info.device
+                 for info in infos]
+        choice, ok = QInputDialog.getItem(self, tr("Generator suchen"), tr("Port:"), items, 0, False)
+        if not ok or choice not in items:
+            return
+        port = infos[items.index(choice)].device
+        logger.info("Generator-Suche von Hand an %s", port)
+        self.statusBar().showMessage(tr("Suche Generator an {port} …", port=port), 5000)
+        self._search_fg_port.emit(port)
+
+    @Slot(str, bool, str)
+    def _on_fg_search_finished(self, port: str, found: bool, detail: str) -> None:
+        if found:
+            label = next((name for _kind, d, name in self._registry.known_devices() if d == detail), detail)
+            text = tr("Generator an {port} verbunden: {name}", port=port, name=label or detail)
+        else:
+            reasons = {"no_generator": tr("kein Generator erkannt"), "busy": tr("Port belegt"),
+                       "missing": tr("Port nicht vorhanden"), "simulation": tr("Simulationsmodus")}
+            text = tr("{port}: {reason}", port=port, reason=reasons.get(detail, detail))
+        logger.info("Generator-Suche an %s: %s", port, "gefunden " + detail if found else detail)
+        self.statusBar().showMessage(text, 8000)
+
     def _forget_device(self, device_id: str) -> None:
         """Entfernt ein NICHT verbundenes Geraet vollstaendig aus der
         laufenden App -- Aufrufer: _on_reset_devices_requested (Button
@@ -1868,6 +1940,7 @@ class MainWindow(QMainWindow):
         self.testcase_tab.forget_device(device_id)
         self._forget_status_chip(device_id)
         self._live_state.forget(device_id)
+        self._settings.forget_fg_ports(device_id)   # PI-106 a: sein Port wird nicht mehr automatisch geoeffnet
 
     def _forget_status_chip(self, device_id: str) -> None:
         status_label = self._status_labels.pop(device_id, None)

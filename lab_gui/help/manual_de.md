@@ -716,6 +716,12 @@ zeitfenster-begrenzten Ringpuffer der Live-Diagramme.
   Ordner auf der SD-Karte nicht als Netzlaufwerk (auch kein leerer, nicht
   eingehängter Mountpoint). Die Umgebungsvariable `LABCONTROL_NETWORK_DIR`
   hat Vorrang vor diesem Feld. Ohne Eintrag bleibt alles wie bisher lokal.
+- **Gerät entfernen …**: vergisst ein einzelnes, gerade nicht verbundenes
+  Gerät (Auswahl aus einer Liste). Ein Funktionsgenerator verliert dabei auch
+  seinen gemerkten Port.
+- **Generator suchen …**: sucht an einem gewählten CH340-Port einmal nach
+  einem Funktionsgenerator. Von selbst öffnet LabControl nur Ports, an denen
+  schon ein Generator erkannt wurde.
 - **Nicht verbundene Geräte löschen**: vergisst nur die Geräte, die gerade
   nicht verbunden sind (ausgegraute Kacheln), samt Namen,
   Sicherheits-Grenzwerten, Panel-Farben und Netzwerk-Freigaben. Verbundene

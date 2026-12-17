@@ -6,6 +6,18 @@ Option, „Anmerkung“ die Notiz dazu. Neue Entscheidungen kommen oben unter �
 
 ## Einzelentscheidungen
 
+### PI-106 – Einzelne Geräte entfernen bzw. nicht mehr verbinden (17.12.2026)
+- **Wahl a:** Einstellungen → Geräte → „Gerät entfernen …“ für ein nicht verbundenes Gerät: Name, Grenzwerte und Kachel werden gelöscht, ein Generator verliert seinen gemerkten Port.
+
+### PI-105 – DTR/RTS beim Öffnen von CH340-Ports (17.12.2026)
+- **Wahl a:** Generator-Ports (Suche und Betrieb) mit DTR/RTS aus öffnen; am JDS2915 und MHS-5200A prüfen, sobald FG 1 wieder da ist.
+
+### PI-104 – Welche CH340-Ports darf die Generator-Suche öffnen? (17.12.2026)
+- **Wahl a:** Nur Ports, an denen schon ein Generator erkannt wurde (COM-Name bzw. USB-Pfad). Ein neuer Generator wird über Einstellungen → Geräte → „Generator suchen …“ verbunden; ohne Aktion wird kein fremder Port geöffnet.
+
+### PI-103 – Freigabe: Werkzeug-Paket und LabControl 1.0.10 auf den Pi (17.12.2026)
+- **Wahl a:** Pull Request, mergen, Pi aktualisieren und Paket kopieren; vorher prüfen, dass HCS16 aus ist (Eval Board stromlos).
+
 ### PI-102 – Welche Freigabe braucht Flashen von außen? (15.12.2026)
 - **Wahl b:** Nur die bestehende Freigabe: Wer das Gerät steuern darf (Hauptschalter bzw. Verbund, „Steuern“ für das Gerät), darf es auch flashen.
 

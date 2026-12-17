@@ -4,6 +4,30 @@ Alle nennenswerten Änderungen an der Labor-Steuerungs-App. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach
 Semantic Versioning (`lab_gui/version.py`).
 
+## [1.0.11] – 2026-12-17
+
+### Behoben
+- **Generator-Suche belegt fremde CH340-Ports (PI-104 a, PI-105 a, PI-106 a).** LabControl öffnete alle 30 s jeden
+  CH340-Port und schickte den Handshake von JDS2915 und MHS-5200A, unabhängig davon, welche Generatoren eingetragen
+  waren. Bei belegtem Port versuchte es LabControl alle 3 s erneut. Betroffen war die Konsole des Eval Boards (COM24,
+  ebenfalls CH340): boardtest meldete zeitweise „Zugriff verweigert“, die Befehle landeten in der Konsole.
+  - **Nur gemerkte Ports:** Von selbst öffnet LabControl nur Ports, an denen schon ein Generator erkannt wurde
+    (COM-Name bzw. USB-Pfad, Einstellung `fg_ports`). Beim ersten Start übernimmt es die Ports der bekannten
+    Generatoren, z. B. COM21.
+  - **Generator suchen …** (Einstellungen → Geräte): einen CH340-Port wählen und einmal absuchen; ein gefundener
+    Generator wird gemerkt.
+  - **DTR/RTS aus:** Generator-Ports werden mit DTR und RTS aus geöffnet (MHS-5200A: RTS über die
+    Hardware-Flusssteuerung, nur DTR aus). Bisher setzte pyserial beim Öffnen beide aktiv, was an einer Reset-Leitung
+    eines fremden Geräts einen Reset auslösen kann.
+  - **Gerät entfernen …** (Einstellungen → Geräte): ein einzelnes, nicht verbundenes Gerät vergessen. Ein Generator
+    verliert dabei seinen gemerkten Port.
+
+### Geprüft
+- Mock: `check_fg_ports` (unbekannter Port nie geöffnet, gemerkter schon, Suche von Hand an Konsole und Generator,
+  Übernahme, Einstellungen, Reihenfolge DTR/RTS vor dem Öffnen), dazu alle übrigen Prüfungen.
+- Hardware: noch nicht. Am JDS2915 (FG 1) und MHS-5200A prüfen, dass sie mit DTR/RTS aus antworten, sobald FG 1
+  wieder angeschlossen ist; am PC, dass COM24 nicht mehr geöffnet wird (Log, boardtest).
+
 ## [1.0.10] – 2026-12-15
 
 ### Geändert

@@ -31,7 +31,7 @@ import time
 import serial
 from serial.tools import list_ports
 
-from jds66xx.driver import SERIAL_ERRORS, FunctionGeneratorError, FunctionGeneratorValueError
+from jds66xx.driver import SERIAL_ERRORS, FunctionGeneratorError, FunctionGeneratorValueError, open_quiet
 
 # CH340 wie beim JDS2915 -- welcher Generator an einem Port haengt, entscheidet erst der Handshake.
 USB_VID = 0x1A86
@@ -181,7 +181,7 @@ class MHS5200A:
     PROFILE = PROFILE
 
     def __init__(self, port: str, baudrate: int = DEFAULT_BAUDRATE, timeout: float = DEFAULT_TIMEOUT_S):
-        self._ser = serial.Serial(port=port, baudrate=baudrate, timeout=timeout, rtscts=True)
+        self._ser = open_quiet(port, baudrate=baudrate, timeout=timeout, rtscts=True)   # DTR aus (PI-105 a)
         self._ser.reset_input_buffer()
         self.model = TITLE
         self.max_frequency_hz = MAX_FREQUENCY_HZ

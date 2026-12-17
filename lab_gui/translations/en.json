@@ -1363,5 +1363,19 @@
   "Firmware {before} → {after}": "Firmware {before} → {after}",
   "Sicherheitsabschaltung aktiv": "Safety shutdown active",
   "Ein Testablauf läuft": "A test sequence is running",
-  "Gerät flashen …": "Flash device …"
+  "Gerät flashen …": "Flash device …",
+  "Gerät entfernen …": "Remove device …",
+  "Generator suchen …": "Find generator …",
+  "Gerät entfernen": "Remove device",
+  "{name} entfernen?": "Remove {name}?",
+  "{name} entfernt": "{name} removed",
+  "Kein CH340-Port vorhanden": "No CH340 port present",
+  "Generator suchen": "Find generator",
+  "Port:": "Port:",
+  "Suche Generator an {port} …": "Looking for a generator on {port} …",
+  "Generator an {port} verbunden: {name}": "Generator on {port} connected: {name}",
+  "kein Generator erkannt": "no generator detected",
+  "Port belegt": "port in use",
+  "Port nicht vorhanden": "port not present",
+  "{port}: {reason}": "{port}: {reason}"
 }

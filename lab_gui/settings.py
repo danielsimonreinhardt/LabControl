@@ -81,6 +81,7 @@ class Settings(QObject):
     share_config_changed = Signal(dict)
     # Adressen der SCPI-Oszilloskope (IP oder VISA-Adresse), siehe scpi_scopes.
     scpi_scopes_changed = Signal(list)
+    fg_ports_changed = Signal(dict)   # PI-104 a: Port-Schluessel -> device_id
     # Verbund-Partner (PI-23 a, partner_link.py): kompletter Block wie share_config_changed.
     partner_config_changed = Signal(dict)
     keep_on_loss_changed = Signal(object)   # set[str], PI-68 a
@@ -365,6 +366,36 @@ class Settings(QObject):
         if not isinstance(stored, list):
             return []
         return [str(a).strip() for a in stored if str(a).strip()]
+
+    @property
+    def fg_ports(self) -> dict[str, str] | None:
+        """CH340-Ports, an denen ein Funktionsgenerator erkannt wurde (PI-104 a, 1.0.11): Port-Schluessel
+        (device_worker._port_fallback_id, z. B. "COM21" bzw. "usb-1-1.2:1.0") -> device_id. Nur diese Ports
+        oeffnet die automatische Suche. None = noch nie gespeichert (MainWindow uebernimmt dann einmalig die
+        bekannten Generatoren)."""
+        stored = self._data.get("fg_ports")
+        if not isinstance(stored, dict):
+            return None
+        return {str(k): str(v) for k, v in stored.items()}
+
+    def set_fg_ports(self, ports: dict[str, str]) -> None:
+        cleaned = {str(k): str(v) for k, v in ports.items() if str(k)}
+        if cleaned == self.fg_ports:
+            return
+        self._data["fg_ports"] = cleaned
+        self._save()
+        self.fg_ports_changed.emit(dict(cleaned))
+
+    def learn_fg_port(self, port_key: str, device_id: str) -> None:
+        ports = dict(self.fg_ports or {})
+        ports[port_key] = device_id
+        self.set_fg_ports(ports)
+
+    def forget_fg_ports(self, device_id: str) -> None:
+        """Generator entfernt: seinen Port nicht mehr automatisch oeffnen (PI-106 a)."""
+        ports = self.fg_ports
+        if ports and device_id in ports.values():
+            self.set_fg_ports({k: v for k, v in ports.items() if v != device_id})
 
     def set_scpi_scopes(self, addresses: list[str]) -> None:
         cleaned = [str(a).strip() for a in addresses if str(a).strip()]
