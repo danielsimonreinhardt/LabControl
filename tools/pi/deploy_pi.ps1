@@ -5,8 +5,10 @@
 #              [-Canflash <Ordner mit tools/canflash ...>]
 #
 # -Canflash (1.0.9, PI-100 a): kopiert das Werkzeug-Paket aus neXtBSW (tools/canflash mit Nachbarmodulen, recordcrc,
-# nxconfig-Teil, projects/...) nach ~/nextbsw-tools am Pi (ersetzt den alten Stand). Der Stand (Commit, falls der
-# Ordner ein Git-Arbeitsbaum ist) steht danach in ~/nextbsw-tools/STAND.txt und in jedem Flash-Ergebnis.
+# nxconfig-Teil, projects/...) nach ~/nextbsw-tools am Pi (ersetzt den alten Stand). Der Stand (erste Zeile einer
+# STAND.txt im Paket, sonst der Commit, falls der Ordner ein Git-Arbeitsbaum ist) steht danach in
+# ~/nextbsw-tools/STAND.txt und in jedem Flash-Ergebnis. Paket bauen (neXtBSW, TOOL-422):
+#   python tools/canflash/canflash.py runtime-files --copy-to <Ordner> --project <projekt>/project.yaml --layout <build>
 # Schluessel gehoeren NICHT in das Paket -- die legt der Nutzer selbst ab (~/.local/share/neXtBSW/keys, Rechte 600).
 param(
     [Parameter(Mandatory = $true)][string]$PiHost,
@@ -37,8 +39,13 @@ if ($Canflash) {
     $keys = Get-ChildItem -Path $source -Recurse -File -Include *.key -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -ne "nextbsw-insecure-test.key" }
     if ($keys) { throw "Das Paket enthaelt Schluesseldateien -- nicht kopiert:`n$($keys.FullName -join "`n")" }
-    $commit = git -C $source rev-parse --short HEAD 2>$null
-    if ($LASTEXITCODE -ne 0 -or -not $commit) { $commit = "unbekannt" }
+    # Stand: eine STAND.txt im Paket (Paket aus 'canflash.py runtime-files', kein Git-Ordner) geht vor dem Commit
+    $given = Join-Path $source "STAND.txt"
+    if (Test-Path $given) { $commit = (Get-Content $given -TotalCount 1).Trim() }
+    else {
+        $commit = git -C $source rev-parse --short HEAD 2>$null
+        if ($LASTEXITCODE -ne 0 -or -not $commit) { $commit = "unbekannt" }
+    }
     $stage = Join-Path $env:TEMP "nextbsw-tools-stage"
     if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
     New-Item -ItemType Directory $stage | Out-Null

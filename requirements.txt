@@ -17,9 +17,9 @@ pyvisa-py>=0.7
 # UDS ueber ISO-TP (FT-1, 0.60.0, FP-9 a): wie neXtBSW canflash, reines Python (auch am Pi)
 can-isotp>=2.0
 udsoncan>=1.21
-# canflash aus neXtBSW am Pi (Flashen von Geraeten am eigenen Bus, 1.0.9, PI-100 a): reines Python bzw. Wheels
+# canflash aus neXtBSW am Pi (Flashen von Geraeten am eigenen Bus, 1.0.9, PI-100 a): reines Python bzw. Wheels.
+# Das Paket (canflash.py runtime-files, TOOL-422) braucht python-can, can-isotp, udsoncan (oben) und intelhex.
 intelhex>=2.3
-PyYAML>=6.0
 
 # nur zum Bauen der .exe (siehe lab_gui/README.md)
 pyinstaller>=6.0
