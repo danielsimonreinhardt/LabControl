@@ -4,6 +4,20 @@ Alle nennenswerten Änderungen an der Labor-Steuerungs-App. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach
 Semantic Versioning (`lab_gui/version.py`).
 
+## [1.0.10] – 2026-12-15
+
+### Geändert
+- **canflash-Paket aus neXtBSW (TOOL-422):** `deploy_pi.ps1 -Canflash` übernimmt die erste Zeile einer
+  `STAND.txt` im Paket als Stand. Das Paket aus `canflash.py runtime-files` ist kein Git-Ordner, bisher stand dort
+  „unbekannt“. Der Kopf des Skripts nennt den Befehl zum Bauen des Pakets.
+- **Anforderungen:** PyYAML entfernt, canflash braucht es im Paket nicht. Am Pi kommt mit dem Update `intelhex`
+  dazu (über `update_pi.sh`, weil sich `requirements.txt` ändert).
+
+### Geprüft
+- Mock: Paket für den Batterie-Simulator gebaut (neXtBSW 2c23fd9d1, BattSimFW 57182c9 = 0.5.8, frischer Build),
+  16 Dateien, kein Schlüssel. Abbild bis auf die eingebettete Commit-Kennung gleich dem 0.5.8 vom Gerätetermin.
+  Kopieren auf den Pi und Flashen am Gerät noch nicht.
+
 ## [1.0.9] – 2026-12-15
 
 ### Neu
