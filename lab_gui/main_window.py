@@ -995,9 +995,10 @@ class MainWindow(QMainWindow):
         if snap is None or not snap.host:
             self._live_state.set_partner(None)
             return
-        # PI-32 a: Kacheln fuer den MCP-Server an diesem Rechner (share_api.partner_tiles)
+        # PI-32 a: Kacheln fuer den MCP-Server an diesem Rechner (share_api.partner_tiles). Das Alter zaehlt ab
+        # der Antwort des Partners, nicht ab hier: haengt die Oberflaeche, wird der Stand trotzdem alt (PI-113 a)
         self._live_state.set_partner({"host": snap.host, "name": self._partner.name(), "tiles": snap.tiles,
-                                      "received": time.monotonic()})
+                                      "received": snap.values_received or time.monotonic()})
         if snap.host != self._partner_host_name:
             self._partner_host_name = snap.host
             self.testcase_tab.set_verbund(app_logging.host_name(), snap.host, self._partner.enabled)
