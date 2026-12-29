@@ -118,7 +118,7 @@ def check_copy() -> None:
     rig.copier.sync_once()
     check("zurueck zum alten Ziel: nichts doppelt", len(rig.target_lines()) == 6)
 
-    rig = Rig("c2", max_bytes=300)
+    rig = Rig("c2", max_bytes=200)
     texts = [f"Zeile {i:03d}" for i in range(140)]
     for i in range(0, 140, 20):      # 200 Bytes je Runde, rotiert unterwegs mehrfach
         rig.log(*texts[i:i + 20])
