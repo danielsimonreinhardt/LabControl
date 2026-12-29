@@ -215,6 +215,8 @@ flowchart LR
 ```
 
 - Ein hängendes Netzlaufwerk hält weder Oberfläche noch Geräte auf.
+- Das Log (`labdash.log`, `share_access.log`) wird immer lokal geschrieben und bleibt dort, bis zu 22 MB. Jede Minute
+  hängt LabControl das Neue an die Datei auf dem Netzlaufwerk an und holt nach einem Ausfall den Rückstand nach (seit 1.0.12).
 - Über 200 MB löscht LabControl am Pi (SD-Karte) die ältesten wartenden Dateien und schreibt das ins Log. Am PC
   wird nichts gelöscht, LabControl warnt nur (Log und Hinweis, seit 1.0.3).
 - Ist das Netzlaufwerk nur noch lesbar (voll oder schreibgeschützt eingehängt), kommen Testabläufe, Bausteine und
