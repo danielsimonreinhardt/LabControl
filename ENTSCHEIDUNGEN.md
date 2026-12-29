@@ -6,6 +6,9 @@ Option, „Anmerkung“ die Notiz dazu. Neue Entscheidungen kommen oben unter �
 
 ## Einzelentscheidungen
 
+### PI-113 – Alter der Werte vom Partner (30.12.2026)
+- **Wahl a:** Alter ab Empfang mitzählen und nach jedem Schalten den Stand sofort neu holen. Umgesetzt in 1.0.13.
+
 ### PI-111 – Freigabe: LabControl 1.0.12, Log immer lokal (29.12.2026)
 - **Wahl a:** Pull Request, bei grünen Prüfungen mergen, neue .exe für den PC, Pi aktualisieren.
 

@@ -219,7 +219,8 @@ def partner_tiles(snapshot: dict) -> dict[str, dict]:
     if not snapshot.get("local") or not host:
         return {}
     name = partner.get("name") or host
-    stale = float(partner.get("age_s", 0.0)) > PARTNER_STALE_S
+    held = float(partner.get("age_s", 0.0))    # so lange liegt der Stand schon hier
+    stale = held > PARTNER_STALE_S
     own_block = ("remote_control_inactive" if not remote_effective(snapshot)
                  else "locked" if snapshot.get("lock", "free") != "free" else "")
     tiles: dict[str, dict] = {}
@@ -241,10 +242,11 @@ def partner_tiles(snapshot: dict) -> dict[str, dict]:
                      "partner": {"host": host, "name": name, "id": remote_id}})
         if stale:
             item["stale"] = True
+        # PI-77 a, PI-113 a: Alter beim Besitzer + Alter des hier gehaltenen Stands
+        if isinstance(item.get("age_s"), (int, float)):
+            item["age_s"] = round(float(item["age_s"]) + held, 3)
         if isinstance(item.get("last_switch"), dict):
-            # PI-77 a: Alter beim Besitzer + Alter des hier gehaltenen Stands
-            age = float(partner.get("age_s", 0.0))
-            item["last_switch"] = {action: {**entry, "age_s": round(float(entry["age_s"]) + age, 3)}
+            item["last_switch"] = {action: {**entry, "age_s": round(float(entry["age_s"]) + held, 3)}
                                    for action, entry in item["last_switch"].items()
                                    if isinstance(entry, dict) and isinstance(entry.get("age_s"), (int, float))}
         if item.get("control"):

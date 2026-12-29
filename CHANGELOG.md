@@ -4,6 +4,24 @@ Alle nennenswerten Änderungen an der Labor-Steuerungs-App. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach
 Semantic Versioning (`lab_gui/version.py`).
 
+## [1.0.13] – 2026-12-30
+
+### Behoben
+- **Verbund: Alter der Partnerwerte (PI-113 a).** `age_s` einer Partnerkachel (MCP, REST) zählte nur bis zur Abfrage
+  beim Besitzer; die Zeit danach auf diesem Rechner fehlte. Sie zählt jetzt mit, und zwar ab der Antwort des Partners.
+  Bisher begann sie erst, wenn die Oberfläche den Stand verarbeitet hatte: Hing sie, galt ein alter Stand als frisch.
+
+### Geändert
+- **Verbund: nach dem Schalten sofort neu abfragen (PI-113 a).** Nach jeder Bedienung, nach ALLE AUS und nach dem
+  Abschalten einzelner Geräte holt LabControl den Stand des Partners sofort und 0,4 s später noch einmal, statt bis zu
+  1 s zu warten. Wer unmittelbar nach dem Befehl liest, kann trotzdem noch den alten Messwert bekommen.
+
+### Geprüft
+- Mock: `check_partner_link` um Alter, Abfrage nach dem Schalten (Bedienen, ALLE AUS, Fehler) und Beenden erweitert,
+  dazu alle übrigen Prüfungen unter Windows.
+- Hardware, Nachtrag zu 1.0.12: Das Nachkopieren des Logs auf das echte Netzlaufwerk ist am Pi nachgewiesen. Ein
+  mitten im Stück abgebrochenes Anhängen wurde fortgesetzt, die Kopie ist bytegleich und ohne Doppel.
+
 ## [1.0.12] – 2026-12-29
 
 ### Geändert

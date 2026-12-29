@@ -1,5 +1,6 @@
 """Prueft den Verbund Pi + PC, Stufe V1 (PI-23 a, PI-27 a; 0.45.0):
 
+alter    -- Alter der Partnerwerte (Besitzer + Zeit hier), Abfrage gleich nach dem Schalten (PI-113 a)
 client   -- partner_client gegen einen echten ShareServer (Partner "B" mit Stub-Executor):
             Adressen, Status mit Rechnername, Kacheln/Aktionen, Bedienen mit Verbund-Kennung,
             falscher Token, Hauptschalter aus, nicht freigegebenes Geraet, Log-Einschleusung
@@ -220,6 +221,58 @@ def section_client(app, state, executor, port) -> None:
     label = client_label("10.0.0.2", "evil\nname 2026-11-11 CRITICAL")
     check("Rechnername im Log ohne Zeilenumbruch/Leerzeichen", "\n" not in label and label.count(" ") == 1, repr(label))
     check("ohne Kennung kein Verbund", not is_verbund_client(client_label("10.0.0.2", None)))
+
+
+def section_age(app, state, executor, port) -> None:
+    """PI-113 a: Alter des Stands vom Partner, Abfrage gleich nach dem Schalten."""
+    print("alter -- Alter der Partnerwerte, Abfrage nach dem Schalten (PI-113 a)")
+    import share_api
+    from partner_link import PartnerLink
+
+    def tiles(held: float) -> dict:
+        return share_api.partner_tiles({
+            "local": True, "remote": {"active": False}, "lock": "free", "share": {"local_bypass": True},
+            "partner": {"host": "pi", "name": "Pi", "age_s": held,
+                        "tiles": [{"id": "psu:B1", "kind": "psu", "online": True, "control": True, "age_s": 0.3,
+                                   "control_available": True, "actions": [],
+                                   "last_switch": {"PSU_OUT_ON": {"age_s": 5.0, "source": "Kachel"}}}]}})["@pi/psu:B1"]
+    tile = tiles(2.0)
+    check("age_s = Alter beim Besitzer + Zeit hier", tile["age_s"] == 2.3 and not tile.get("stale"), str(tile["age_s"]))
+    check("last_switch ebenso", tile["last_switch"]["PSU_OUT_ON"]["age_s"] == 7.0)
+    tile = tiles(12.0)
+    check("12 s alter Stand: age_s, veraltet, nicht bedienbar",
+          tile["age_s"] == 12.3 and tile["stale"] is True and tile["control_blocked"] == "partner_unreachable", str(tile))
+
+    link = PartnerLink("PC-A")
+    received: list[float] = []
+    link.snapshot_changed.connect(lambda snap: received.append(snap.values_received) if snap else None)
+    link.apply({"enabled": True, "address": f"127.0.0.1:{port}", "token": TOKEN_B, "name": "B"})
+    try:
+        check("Verbund steht", spin(app, 5.0, lambda: len(received) >= 2))
+        gaps = [b - a for a, b in zip(received, received[1:])]
+        check("ohne Schalten eine Abfrage je Sekunde", min(gaps) > 0.9, str(gaps))
+        for name, switch in (("Bedienen", lambda: link.send_action("psu:B1", "PSU_OUT_OFF")),
+                             ("ALLE AUS", lambda: link.all_off("Test")),
+                             ("Fehler beim Bedienen", lambda: link.send_action("psu:XX", "PSU_OUT_OFF"))):
+            count = len(received)
+            spin(app, 3.0, lambda: len(received) > count)     # gleich nach einer Abfrage: die naechste waere in 1 s
+            count = len(received)
+            start = time.monotonic()
+            switch()
+            spin(app, 3.0, lambda: len(received) >= count + 2)
+            after = [t - start for t in received[count:count + 2]]
+            check(f"{name}: Stand sofort und kurz danach neu", len(after) == 2 and after[0] < 0.5 and after[1] < 0.95,
+                  str(after))
+        spin(app, 1.0)
+        count = len(received)
+        spin(app, 2.5)
+        check("danach wieder eine Abfrage je Sekunde", 1 <= len(received) - count <= 3, str(len(received) - count))
+    finally:
+        start = time.monotonic()
+        thread = link._poll_thread
+        link.stop()
+        thread.join(3.0)
+        check("Beenden weckt den Abfrage-Thread", not thread.is_alive() and time.monotonic() - start < 0.5)
 
 
 def spin(app, seconds: float, until=None) -> bool:
@@ -578,6 +631,7 @@ def main() -> int:
     state, server, executor, port, cfg = start_partner(app)
     try:
         section_client(app, state, executor, port)
+        section_age(app, state, executor, port)
         section_window(app, state, server, executor, port, cfg)
     finally:
         server.stop()
