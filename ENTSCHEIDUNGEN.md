@@ -6,6 +6,9 @@ Option, „Anmerkung“ die Notiz dazu. Neue Entscheidungen kommen oben unter �
 
 ## Einzelentscheidungen
 
+### PI-111 – Freigabe: LabControl 1.0.12, Log immer lokal (29.12.2026)
+- **Wahl a:** Pull Request, bei grünen Prüfungen mergen, neue .exe für den PC, Pi aktualisieren.
+
 ### PI-108 – Pi-Stand passt nicht zu master (17.12.2026)
 - **Wahl a:** Deploy-Repo am Pi per Force-Push auf master setzen, Arbeitskopie zurücksetzen, dann normal aufspielen.
 

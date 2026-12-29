@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 COPY_INTERVAL_S = 60.0
 NETWORK_MAX_BYTES = 5_000_000
 NETWORK_BACKUPS = 10
-CHUNK_BYTES = 1_000_000
+CHUNK_BYTES = 64_000     # klein: auf einem wackeligen Netzlaufwerk kommt so trotzdem etwas voran
 ROTATE_RETRY_S = 60.0
 
 

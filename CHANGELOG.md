@@ -13,7 +13,7 @@ Semantic Versioning (`lab_gui/version.py`).
   - Geschrieben wird immer in die lokale Datei im Datenordner. Sie bleibt dort, rotiert bei 2 MB mit 10 älteren
     Dateien (Zugriffsprotokoll 1 MB, 3 ältere).
   - Ein eigener Thread hängt jede Minute und beim Beenden das Neue an die Datei auf dem Netzlaufwerk an
-    (`log_copy.py`). Nach einem Ausfall wird der Rückstand nachgeholt, auch über einen Neustart hinweg.
+    (`log_copy.py`), in Stücken von 64 KB. Nach einem Ausfall wird der Rückstand nachgeholt, auch über einen Neustart hinweg.
   - Bricht das Anhängen mittendrin ab, setzt LabControl an der richtigen Stelle fort: Es fehlt keine Zeile, und
     keine steht doppelt da.
   - Läuft neben dem Fenster eine Kommandozeile, kopiert nur die Instanz mit der Sperre. Die Sperre wird deshalb beim
