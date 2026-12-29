@@ -68,7 +68,8 @@ flowchart LR
 | ScopeService | Oszilloskop-Erfassungen für Netzwerk/MCP |
 | ShareServer | HTTP-Server, ein Thread je Verbindung |
 | PartnerLink | Abfrage, Befehle und ALLE AUS zum Verbund-Partner |
-| DataStore, Log | schieben Dateien aufs Netzlaufwerk und schreiben das Log, ohne andere aufzuhalten |
+| Log | schreibt das Log in die lokale Datei |
+| LogCopier, DataStore | führen das Log auf dem Netzlaufwerk nach und schieben Dateien dorthin, ohne andere aufzuhalten |
 
 ## Verzeichnisstruktur
 

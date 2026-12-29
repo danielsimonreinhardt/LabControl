@@ -4,6 +4,31 @@ Alle nennenswerten Änderungen an der Labor-Steuerungs-App. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach
 Semantic Versioning (`lab_gui/version.py`).
 
+## [1.0.12] – 2026-12-29
+
+### Geändert
+- **Log immer lokal, Kopie auf dem Netzlaufwerk (Nutzerwunsch).** Bisher schrieb LabControl `labdash.log` und
+  `share_access.log` direkt aufs Netzlaufwerk und nur ersatzweise lokal; was während eines Ausfalls lokal landete,
+  kam nie aufs Netzlaufwerk. Anlass: Am 28./29.12. lehnte das Netzlaufwerk jedes Schreiben ab.
+  - Geschrieben wird immer in die lokale Datei im Datenordner. Sie bleibt dort, rotiert bei 2 MB mit 10 älteren
+    Dateien (Zugriffsprotokoll 1 MB, 3 ältere).
+  - Ein eigener Thread hängt jede Minute und beim Beenden das Neue an die Datei auf dem Netzlaufwerk an
+    (`log_copy.py`), in Stücken von 64 KB. Nach einem Ausfall wird der Rückstand nachgeholt, auch über einen Neustart hinweg.
+  - Bricht das Anhängen mittendrin ab, setzt LabControl an der richtigen Stelle fort: Es fehlt keine Zeile, und
+    keine steht doppelt da.
+  - Läuft neben dem Fenster eine Kommandozeile, kopiert nur die Instanz mit der Sperre. Die Sperre wird deshalb beim
+    Beenden erst nach dem Log freigegeben.
+  - Beim ersten Start mit dieser Version kommen auch die alten lokalen Logdateien aufs Netzlaufwerk. Ihre Zeilen stehen
+    dort dann hinter neueren.
+- Einstellungen → Allgemein zeigt, ob die Kopie aktuell ist, sonst den Grund.
+
+### Geprüft
+- Mock: `check_app_logging` neu geschrieben (Anhängen, Rotation lokal und am Ziel, Ausfall, Abbruch mitten in der
+  Zeile, Neustart, Rückstand, hängendes Netzlaufwerk, Sperre), dazu alle übrigen Prüfungen unter Windows.
+- Hardware: am PC mit dem gestörten Netzlaufwerk (es lehnte Schreiben mit Windows-Fehler 112 ab): lokal alle Zeilen da,
+  kein Aufruf wartet, Status nennt den Grund. Offen: Nachkopieren auf das echte Netzlaufwerk, wenn es wieder schreibt,
+  und der Betrieb am Pi.
+
 ## [1.0.11] – 2026-12-17
 
 ### Behoben

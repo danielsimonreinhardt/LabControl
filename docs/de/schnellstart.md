@@ -224,19 +224,22 @@ ein (leer = nur lokal).
 flowchart LR
   subgraph LOKAL["Datenordner je Rechner"]
     L1["captures/, reports/,<br/>recordings/ (zuerst lokal)"]
+    L3["labdash.log<br/>(bleibt lokal)"]
     L2["settings.json, presets.json, …"]
   end
   subgraph NETZ["Netzlaufwerk"]
-    N1["Rechnername/captures/<br/>Rechnername/reports/<br/>Rechnername/recordings/<br/>Rechnername/labdash.log"]
+    N1["Rechnername/captures/<br/>Rechnername/reports/<br/>Rechnername/recordings/"]
+    N3["Rechnername/labdash.log"]
     N2["testcases/, blocks/,<br/>varianten/, messmittel.json<br/>(gemeinsam für alle Rechner)"]
   end
   L1 -- "nach ca. 1 min verschoben" --> N1
+  L3 -- "jede Minute nachkopiert" --> N3
 ```
 
 - **Gemeinsam:** `testcases/`, `blocks/`, `varianten/`, `messmittel.json`. Laden- und Speichern-Dialoge zeigen
   dorthin, wenn das Netzlaufwerk erreichbar ist.
 - **Je Rechner** (Unterordner mit dem Rechnernamen): Erfassungen, Berichte, Aufzeichnungen, Protokoll. Sie
-  entstehen zuerst lokal und werden etwa eine Minute später verschoben; ein hängendes Netzlaufwerk hält die
+  entstehen zuerst lokal und werden etwa eine Minute später verschoben (Protokoll: kopiert); ein hängendes Netzlaufwerk hält die
   Bedienung so nie auf.
 - **Nicht erreichbar:** Alles bleibt lokal und wird nachgeschoben. Über 200 MB warnt LabControl am PC; am Pi
   (SD-Karte) löscht es darüber die ältesten wartenden Dateien (steht im Protokoll).

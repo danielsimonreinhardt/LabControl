@@ -586,7 +586,7 @@ def main(argv: list[str]) -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     args = _parser().parse_args(argv[1:])
     settings = Settings()
-    app_logging.setup_logging(settings.network_dir)
+    app_logging.setup_logging(settings.network_dir, copy=False)
     data_store.setup(app_logging.effective_network_dir(settings.network_dir))
     logger.info("LAB CONTROL v%s Kommandozeile: %s", __version__, " ".join(argv[1:]))
     temp_testcase = _flash_as_run(args) if args.command == "flash" else None
@@ -612,6 +612,7 @@ def main(argv: list[str]) -> int:
             if temp_testcase is not None:
                 temp_testcase.unlink(missing_ok=True)
             app_logging.shutdown()
+    app_logging.start_copy()   # nur die Instanz mit der Sperre kopiert das Log
     try:
         if args.command == "devices":
             return _cmd_devices(args, settings)
@@ -621,6 +622,6 @@ def main(argv: list[str]) -> int:
     finally:
         if temp_testcase is not None:
             temp_testcase.unlink(missing_ok=True)
-        lock.release()
         data_store.store().stop()
         app_logging.shutdown()
+        lock.release()
