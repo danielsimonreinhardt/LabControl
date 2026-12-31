@@ -1644,10 +1644,10 @@ class SettingsTab(QWidget):
             self._log_status_label.setText("")
             return
         if status.get("target") == "network":
-            text = tr("Log schreibt ins Netzlaufwerk: {path}", path=status.get("path", ""))
+            text = tr("Log schreibt lokal, Kopie im Netzlaufwerk: {path}", path=status.get("copy", ""))
             tone = "success"
         elif status.get("reason"):
-            text = tr("Netzlaufwerk nicht nutzbar ({reason}), Log schreibt lokal: {path}",
+            text = tr("Netzlaufwerk nicht nutzbar ({reason}), Log bleibt lokal und wird nachkopiert: {path}",
                       reason=status.get("reason", ""), path=status.get("path", ""))
             tone = "danger"
         else:

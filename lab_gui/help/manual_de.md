@@ -724,8 +724,9 @@ zeitfenster-begrenzten Ringpuffer der Live-Diagramme.
   und wird nachgeschoben, sobald es wieder da ist (auch ältere Dateien aus
   der Zeit vor der Einstellung). Lokal bleiben dabei höchstens 200 MB
   liegen, darüber werden die ältesten noch nicht verschobenen Dateien
-  gelöscht (steht im Protokoll). Das Protokoll schreibt lokal in
-  `labdash.log` weiter und versucht es jede Minute erneut. Die
+  gelöscht (steht im Protokoll). Das Protokoll wird immer lokal in
+  `labdash.log` geschrieben und jede Minute aufs Netzlaufwerk nachkopiert;
+  nach einem Ausfall holt LabControl den Rückstand nach. Die
   Speichern-Dialoge und die Ordner für Testabläufe und Bausteine zeigen aufs
   Netzlaufwerk, wenn es erreichbar ist. Unter dem Feld steht, wohin gerade
   geschrieben wird und wie viele Dateien warten. Am Raspberry Pi gilt ein

@@ -1,12 +1,11 @@
-"""Prueft das Logging mit Netzlaufwerk (app_logging, 10.11.2026):
+"""Prueft das Logging: immer lokal, Kopie auf dem Netzlaufwerk (app_logging, log_copy; 1.0.12):
 
-- ohne Log-Ordner: lokal; mit erreichbarem Ordner: dorthin (je Rechner eine Datei), lokal entsteht nichts
-- Ordner nicht erreichbar / auf der Systemplatte (Linux: nicht eingehaengter Mountpoint): lokal + Grund
-- Schreibfehler unterwegs: Wechsel auf lokal mit Hinweis, nach der Wartezeit zurueck mit Hinweis
-- haengendes Netzlaufwerk: Aufrufer blockiert nicht, volle Warteschlange verwirft und meldet das,
-  shutdown() kehrt nach der Frist zurueck
-- Zugriffsprotokoll der Freigabe: eigene Datei, ohne Zugriffe keine Datei
-- LABCONTROL_NETWORK_DIR gewinnt; Einstellungen-Reiter zeigt Ziel und meldet Aenderungen
+copy     -- anhaengen statt neu schreiben, nur ganze Zeilen, Rotation lokal und am Ziel, Neustart, neues Ziel
+outage   -- Ausfall: lokal vollstaendig, danach nachgeholt; Abbruch mitten im Anhaengen ohne Luecke und Doppel
+gap      -- Rueckstand lokal schon wegrotiert: Hinweis, der Rest kommt
+dir      -- Ordner nicht erreichbar / auf der Systemplatte (Linux: nicht eingehaengter Mountpoint)
+pipeline -- Log-Thread, Zugriffsprotokoll, haengendes Netzlaufwerk, volle Warteschlange, Sperre (copy=False)
+tab      -- LABCONTROL_NETWORK_DIR gewinnt; Einstellungen-Reiter zeigt Ziel und meldet Aenderungen
 
 Unter Linux dient /dev/shm (tmpfs, eigenes Dateisystem) als "Netzlaufwerk". Aufruf:  python tools/check_app_logging.py
 """
@@ -17,6 +16,7 @@ import os
 import pathlib
 import sys
 import tempfile
+import threading
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -29,6 +29,7 @@ os.environ["LABCONTROL_DATA_DIR"] = str(DATA)   # vor dem Import von paths/app_l
 os.environ.pop("LABCONTROL_NETWORK_DIR", None)
 
 import app_logging as al  # noqa: E402
+import log_copy as lc  # noqa: E402
 
 FAILURES: list[str] = []
 
@@ -49,57 +50,201 @@ def rec(text: str, name: str = "test") -> logging.LogRecord:
     return logging.LogRecord(name, logging.INFO, __file__, 0, text, None, None)
 
 
-def writer(local: pathlib.Path) -> al._FailoverWriter:
-    return al._FailoverWriter(local, "labdash-test.log", al._FORMATS[al.MAIN], 100_000, 1, eager=True)
-
-
 def read(path: pathlib.Path) -> str:
     return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
-def check_writer() -> None:
-    print("Ziel und Ausweichen")
-    local = DATA / "w1.log"
-    w = writer(local)
-    w.write(rec("ohne Ordner"))
-    check("ohne Log-Ordner: lokal", "ohne Ordner" in read(local) and w.state["target"] == "local")
+class Rig:
+    """Lokaler Handler mit Kopie, ohne Threads."""
 
-    net = network_base()
-    local2 = DATA / "w2.log"
-    w = writer(local2)
-    w.set_network_dir(net)
-    w.write(rec("ins Netz"))
-    check("erreichbarer Ordner: Netzlaufwerk", "ins Netz" in read(net / "labdash-test.log")
-          and w.state == {"target": "network", "path": str(net / "labdash-test.log"), "reason": ""}, str(w.state))
-    check("lokal entsteht keine Datei", not local2.exists())
+    def __init__(self, name: str, max_bytes: int = 100_000, backups: int = 5) -> None:
+        self.local = DATA / f"{name}.log"
+        self.net = network_base()
+        self.args = (self.local, max_bytes, backups)
+        self.restart()
 
-    print("Schreibfehler unterwegs")
-    real_emit = w._network.emit
+    def restart(self) -> None:
+        self.handler = lc.LocalLogHandler(*self.args)
+        self.handler.setFormatter(logging.Formatter("%(message)s"))
+        self.file = lc.LogFile(self.handler, "labdash.log")
+        self.copier = lc.LogCopier([self.file], "pc", al.network_dir_problem)
+        self.copier.set_network_dir(self.net)
 
-    def failing(_record):
-        raise OSError("Netzwerkpfad nicht gefunden")
+    def log(self, *texts: str) -> None:
+        for text in texts:
+            self.handler.handle(rec(text))
 
-    w._network.emit = failing
-    w.write(rec("waehrend Ausfall"))
-    text = read(local2)
-    check("Wechsel auf lokal mit Hinweis", "fehlgeschlagen (Netzwerkpfad nicht gefunden)" in text
-          and "waehrend Ausfall" in text and w.state["target"] == "local", text[-200:])
-    w.write(rec("noch im Ausfall"))
-    check("vor Ablauf der Wartezeit kein neuer Versuch", w.state["target"] == "local" and "noch im Ausfall" in read(local2))
-    del real_emit
-    w._next_try = 0.0   # Wartezeit abgelaufen
-    w.write(rec("wieder da"))
-    net_text = read(net / "labdash-test.log")
-    check("zurueck aufs Netzlaufwerk mit Hinweis auf lokale Meldungen",
-          "wieder da" in net_text and "wieder erreichbar" in net_text and str(local2) in net_text, net_text[-300:])
+    def target_lines(self) -> list[str]:
+        """Alle Zeilen am Ziel, aelteste zuerst, samt rotierten Dateien."""
+        target = self.net / "pc" / "labdash.log"
+        return [line for i in range(lc.NETWORK_BACKUPS, -1, -1) for line in read(lc.backup(target, i)).splitlines()]
 
-    print("Ordner nicht nutzbar")
-    local3 = DATA / "w3.log"
-    w = writer(local3)
-    w.set_network_dir(DATA / "gibt-es-nicht")
-    w.write(rec("x"))
-    check("fehlender Ordner: lokal mit Grund", w.state["target"] == "local" and w.state["reason"] == "Ordner nicht erreichbar"
-          and "nicht nutzbar (Ordner nicht erreichbar)" in read(local3), str(w.state))
+
+def check_copy() -> None:
+    print("copy -- lokal schreiben, Neues anhaengen")
+    rig = Rig("c1")
+    rig.log("eins", "zwei")
+    check("lokal sofort da, am Ziel noch nichts", read(rig.local) == "eins\nzwei\n" and rig.target_lines() == [])
+    rig.copier.sync_once()
+    check("kopiert", rig.target_lines() == ["eins", "zwei"], str(rig.target_lines()))
+    target = rig.net / "pc" / "labdash.log"
+    check("Status: Kopie aktuell", rig.copier.status() == {"target": "network", "path": str(rig.local),
+                                                           "copy": str(target), "reason": ""}, str(rig.copier.status()))
+    target.write_text("schon da\n" + target.read_text(encoding="utf-8"), encoding="utf-8")
+    rig.log("drei")
+    rig.copier.sync_once()
+    rig.copier.sync_once()
+    check("nur Neues angehaengt, Vorhandenes bleibt", rig.target_lines() == ["schon da", "eins", "zwei", "drei"],
+          str(rig.target_lines()))
+    rig.handler.stream.write("halbe Ze")
+    rig.handler.stream.flush()
+    rig.copier.sync_once()
+    check("unfertige Zeile wartet", rig.target_lines()[-1] == "drei")
+    rig.handler.stream.write("ile\n")
+    rig.handler.stream.flush()
+    rig.handler.close()
+    rig.restart()
+    rig.log("nach Neustart")
+    rig.copier.sync_once()
+    check("Neustart setzt an der Stelle fort", rig.target_lines()[-3:] == ["drei", "halbe Zeile", "nach Neustart"]
+          and len(rig.target_lines()) == 6, str(rig.target_lines()))
+    first = rig.net
+    rig.net = network_base()
+    rig.copier.set_network_dir(rig.net)
+    rig.copier.sync_once()
+    check("neues Ziel bekommt alles", len(rig.target_lines()) == 5, str(rig.target_lines()))
+    rig.net = first
+    rig.copier.set_network_dir(first)
+    rig.copier.sync_once()
+    check("zurueck zum alten Ziel: nichts doppelt", len(rig.target_lines()) == 6)
+
+    rig = Rig("c2", max_bytes=200)
+    texts = [f"Zeile {i:03d}" for i in range(140)]
+    for i in range(0, 140, 20):      # 200 Bytes je Runde, rotiert unterwegs mehrfach
+        rig.log(*texts[i:i + 20])
+        rig.copier.sync_once()
+    check("lokale Rotation: vollstaendig und in Reihenfolge", rig.target_lines() == texts, str(len(rig.target_lines())))
+    check("lokal rotiert mit Obergrenze", rig.local.with_name("c2.log.5").exists()
+          and not rig.local.with_name("c2.log.6").exists())
+
+    saved = lc.NETWORK_MAX_BYTES, lc.CHUNK_BYTES
+    lc.NETWORK_MAX_BYTES, lc.CHUNK_BYTES = 500, 95
+    try:
+        rig = Rig("c3")
+        rig.log(*texts)
+        rig.copier.sync_once()
+    finally:
+        lc.NETWORK_MAX_BYTES, lc.CHUNK_BYTES = saved
+    check("Ziel rotiert, grosser Rueckstand in Stuecken", rig.target_lines() == texts
+          and (rig.net / "pc" / "labdash.log.2").exists(), str(len(rig.target_lines())))
+
+    # Umbenennen scheitert (unter Windows: Datei in einem Editor offen)
+    rig = Rig("c4", max_bytes=100)
+    rig.log("a" * 60)
+    real = lc.rotate_files
+    lc.rotate_files = lambda path, backups: (_ for _ in ()).throw(PermissionError("in Benutzung"))
+    try:
+        rig.log("b" * 60, "c" * 60)
+    finally:
+        lc.rotate_files = real
+    check("Rotation gescheitert: nichts verloren", len(read(rig.local).splitlines()) == 3, read(rig.local))
+    if sys.platform == "win32":
+        folder = pathlib.Path(tempfile.mkdtemp(prefix="lc-rot-"))
+        for name in ("x.log", "x.log.1", "x.log.2"):
+            (folder / name).write_text(name, encoding="utf-8")
+        with open(folder / "x.log", encoding="utf-8"):
+            try:
+                lc.rotate_files(folder / "x.log", 5)
+                failed = False
+            except OSError:
+                failed = True
+        check("geoeffnete Datei: aeltere bleiben, wo sie sind", failed and read(folder / "x.log.1") == "x.log.1"
+              and not (folder / "x.log.3").exists())
+
+
+def check_outage() -> None:
+    print("outage -- Netzlaufwerk faellt aus")
+    messages: list[str] = []
+
+    class Grab(logging.Handler):
+        def emit(self, record):
+            messages.append(record.getMessage())
+
+    grab = Grab()
+    lc.logger.addHandler(grab)
+    lc.logger.setLevel(logging.INFO)
+    rig = Rig("o1", max_bytes=300, backups=10)
+    rig.log("vorher")
+    rig.copier.sync_once()
+    real_fsync = os.fsync
+
+    def full(_fd):
+        raise OSError(28, "Es steht nicht genug Speicherplatz zur Verfuegung")
+
+    texts = [f"Ausfall {i:03d}" for i in range(60)]
+    os.fsync = full
+    try:
+        for i in range(0, 60, 20):
+            rig.log(*texts[i:i + 20])
+            rig.copier.sync_once()
+    finally:
+        os.fsync = real_fsync
+    status = rig.copier.status()
+    check("Status: Grund und lokale Datei", status["target"] == "local" and "Speicherplatz" in status["reason"]
+          and status["path"] == str(rig.local), str(status))
+    check("Ausfall einmal gemeldet, nicht jede Runde", sum("nicht nutzbar" in m for m in messages) == 1, str(messages))
+    rig.handler.close()
+    rig.restart()
+    rig.copier.sync_once()
+    # full() scheitert erst nach dem Schreiben: die Zeilen sind also schon angekommen
+    check("danach vollstaendig, nichts doppelt (auch nach Neustart)", rig.target_lines() == ["vorher", *texts],
+          str(rig.target_lines()[:5]))
+
+    rig = Rig("o2")
+    rig.log("vorher")
+    rig.copier.sync_once()
+    rig.log(*texts)
+    target = rig.net / "pc" / "labdash.log"
+    os.fsync = full
+    try:
+        rig.copier.sync_once()
+    finally:
+        os.fsync = real_fsync
+    data = target.read_bytes()
+    target.write_bytes(data[:100])       # nur ein Teil kam an, mitten in einer Zeile
+    rig.log("spaeter")
+    rig.copier.sync_once()
+    check("Abbruch mitten in der Zeile: genau fortgesetzt", rig.target_lines() == ["vorher", *texts, "spaeter"],
+          str(rig.target_lines()[:12]))
+    check("Rueckkehr gemeldet", any("wieder nutzbar" in m for m in messages), str(messages))
+
+    print("gap -- Rueckstand lokal nicht mehr da")
+    messages.clear()
+    rig = Rig("g1", max_bytes=100, backups=2)
+    rig.log("vorher")
+    rig.copier.sync_once()
+    rig.log(*texts)
+    rig.copier.sync_once()
+    rig.copier.sync_once()
+    lines = rig.target_lines()
+    check("Hinweis auf fehlende Meldungen, einmal", sum("fehlen" in m for m in messages) == 1, str(messages))
+    check("der vorhandene Rest kommt", lines[0] == "vorher" and lines[1:] == texts[-(len(lines) - 1):]
+          and len(lines) > 10, str(lines[:3]))
+    lc.logger.removeHandler(grab)
+
+
+def check_dir() -> None:
+    print("dir -- Ordner nicht nutzbar")
+    rig = Rig("d1")
+    rig.copier.set_network_dir(DATA / "gibt-es-nicht")
+    rig.log("x")
+    rig.copier.sync_once()
+    check("fehlender Ordner: lokal mit Grund", rig.copier.status()["reason"] == "Ordner nicht erreichbar"
+          and "x" in read(rig.local), str(rig.copier.status()))
+    rig.copier.set_network_dir(None)
+    rig.copier.sync_once()
+    check("ohne Netzlaufwerk: lokal, kein Grund", rig.copier.status()["target"] == "local"
+          and rig.copier.status()["reason"] == "")
     saved = sys.platform
     try:
         sys.platform = "linux"
@@ -121,56 +266,82 @@ def check_writer() -> None:
           al.mount_source("/mnt/laborx", mounts) == "/dev/mmcblk0p2")
 
 
-def check_pipeline() -> None:
-    print("Log-Thread, Zugriffsprotokoll, Haenger")
-    net = network_base()
-    al.setup_logging(str(net))
-    host = al.host_name()
-    log = logging.getLogger("check")
-    log.info("ueber die Warteschlange")
-    deadline = time.monotonic() + 5
-    main_file = net / host / "labdash.log"
-    while time.monotonic() < deadline and "ueber die Warteschlange" not in read(main_file):
+def wait_for(condition, seconds: float = 5.0) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if condition():
+            return True
         time.sleep(0.05)
-    check("Haupt-Log im Rechner-Unterordner des Netzlaufwerks", "ueber die Warteschlange" in read(main_file))
-    check("Status: Netzlaufwerk", al.status()["target"] == "network", str(al.status()))
+    return condition()
+
+
+def check_pipeline() -> None:
+    print("pipeline -- Log-Thread, Zugriffsprotokoll, Haenger")
+    net = network_base()
+    log = logging.getLogger("check")
+    al.setup_logging(str(net), copy=False)
+    local_file, host = al.LOG_PATH, al.host_name()
+    main_file = net / host / "labdash.log"
+    log.info("ohne Sperre")
+    check("lokal geschrieben", wait_for(lambda: "ohne Sperre" in read(local_file)))
+    al.shutdown()
+    check("ohne Sperre (copy=False) wird nicht kopiert", not main_file.exists())
+
+    al.setup_logging(str(net), copy=False)
+    al.start_copy()
+    log.info("mit Sperre")
+    al._pipeline.copier._wake.set()
+    check("mit Sperre auch die Zeilen der anderen Instanz", wait_for(lambda: "ohne Sperre" in read(main_file)))
+    check("Status: Kopie im Rechner-Unterordner", wait_for(lambda: al.status()["target"] == "network")
+          and al.status()["copy"] == str(main_file) and al.status()["path"] == str(local_file), str(al.status()))
     check("ohne Zugriffe keine Zugriffsprotokoll-Datei",
           not (net / host / "share_access.log").exists() and not (DATA / "share_access.log").exists())
     access = logging.getLogger("check.access")
     access.propagate = False
     access.addHandler(al.access_log_handler())
     access.info("127.0.0.1 GET /api/v1/status")
-    time.sleep(0.5)
-    check("Zugriffsprotokoll eigene Datei im Netzlaufwerk",
-          "GET /api/v1/status" in read(net / host / "share_access.log")
-          and "GET /api/v1/status" not in read(main_file))
+    log.info("letzte Meldung")
+    check("shutdown kopiert den Rest", al.shutdown() and "letzte Meldung" in read(main_file)
+          and "mit Sperre" in read(main_file))
+    check("Zugriffsprotokoll eigene Datei, auch kopiert", "GET /api/v1/status" in read(net / host / "share_access.log")
+          and "GET /api/v1/status" in read(DATA / "share_access.log") and "GET /api/v1/status" not in read(main_file))
 
-    # Haenger: jeder Schreibvorgang dauert 0,5 s
+    # Netzlaufwerk haengt: jeder Zugriff blockiert
+    release = threading.Event()
+    real_problem = al.network_dir_problem
+    al.network_dir_problem = lambda _directory: (release.wait(30), "haengt")[1]
+    try:
+        al.setup_logging(str(net))
+        log.info("waehrend Haenger")
+        check("Netzlaufwerk haengt: lokal wird weiter geschrieben", wait_for(lambda: "waehrend Haenger" in read(local_file)))
+        started = time.monotonic()
+        ok = al.shutdown(timeout=1.0)
+        check("shutdown kehrt nach der Frist zurueck", not ok and time.monotonic() - started < 3.0)
+    finally:
+        release.set()
+        al.network_dir_problem = real_problem
+    al.shutdown(timeout=10.0)
+    al._pipeline = None
+
+    # volle Warteschlange: jeder Schreibvorgang dauert 0,5 s
+    al.setup_logging("")
     pipeline = al._pipeline
-    w = pipeline._writers[al.MAIN]
-    real_write = w.write
+    handler = pipeline._handlers[al.MAIN]
+    real_handle = handler.handle
 
     def slow(record):
         time.sleep(0.5)
-        real_write(record)
+        return real_handle(record)
 
-    w.write = slow
+    handler.handle = slow
     started = time.monotonic()
     for i in range(al.QUEUE_SIZE + 500):
         log.info("Flut %d", i)
     elapsed = time.monotonic() - started
-    check("Aufrufer blockiert nicht (Netzlaufwerk haengt)", elapsed < 3.0, f"{elapsed:.2f} s")
-    # 500 ueber der Kapazitaet; der Log-Thread hat inzwischen einige wenige entnommen
+    check("Aufrufer blockiert nicht", elapsed < 3.0, f"{elapsed:.2f} s")
     check("volle Warteschlange verwirft und zaehlt", pipeline.dropped >= 450, str(pipeline.dropped))
-    started = time.monotonic()
-    ok = al.shutdown(timeout=1.0)
-    check("shutdown kehrt nach der Frist zurueck", not ok and time.monotonic() - started < 3.0)
-    w.write = real_write
-    # Rest abarbeiten lassen: ohne Bremse ist die Warteschlange schnell leer
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline and "verworfen" not in read(main_file):
-        time.sleep(0.2)
-    check("verworfene Meldungen stehen im Log", "Log-Meldung(en) verworfen" in read(main_file))
+    handler.handle = real_handle
+    check("verworfene Meldungen stehen im Log", wait_for(lambda: "Log-Meldung(en) verworfen" in read(local_file), 30))
     check("shutdown danach erfolgreich", al.shutdown(timeout=10.0))
 
 
@@ -195,6 +366,8 @@ def check_env_and_tab() -> None:
                         "reason": "Ordner nicht erreichbar"})
     text = tab._log_status_label.text()
     check("Status zeigt Ausweichen mit Grund", "nicht nutzbar (Ordner nicht erreichbar)" in text and "labdash.log" in text, text)
+    tab.set_log_status({"target": "network", "path": "/x/labdash.log", "copy": "/mnt/labor/pi/labdash.log", "reason": ""})
+    check("Status zeigt die Kopie", "/mnt/labor/pi/labdash.log" in tab._log_status_label.text(), tab._log_status_label.text())
     tab.set_network_dir("", env_override="/mnt/x")
     check("Variable gesetzt: Feld gesperrt", not tab._network_dir_edit.isEnabled() and tab._network_dir_edit.text() == "/mnt/x")
     app.processEvents()
@@ -225,7 +398,9 @@ def check_repeating() -> None:
 
 
 def main() -> int:
-    check_writer()
+    check_copy()
+    check_outage()
+    check_dir()
     check_pipeline()
     check_repeating()
     check_env_and_tab()

@@ -73,7 +73,7 @@ def main() -> None:
     from version import __version__
     # Einstellungen vor dem Logging: das Netzlaufwerk steht darin.
     settings = Settings()
-    setup_logging(settings.network_dir)
+    setup_logging(settings.network_dir, copy=False)
     data_store.setup(app_logging.effective_network_dir(settings.network_dir))
     logger.info("LAB CONTROL v%s startet", __version__)
     app = QApplication(sys.argv)
@@ -92,6 +92,7 @@ def main() -> None:
         QMessageBox.warning(None, "LAB CONTROL", tr("LabControl läuft bereits."))
         app_logging.shutdown()
         sys.exit(1)
+    app_logging.start_copy()   # nur die Instanz mit der Sperre kopiert das Log
     window = MainWindow(settings)
     # SIGTERM/Strg+C und (Linux) das angekuendigte Herunterfahren beenden wie das Schliessen
     # des Fensters (Netzteile freigeben usw.) -- nur einmal, egal was zuerst kommt.
@@ -105,9 +106,9 @@ def main() -> None:
         pyi_splash.close()
     exit_code = app.exec()
     logger.info("LAB CONTROL beendet (exit_code=%d)", exit_code)
-    lock.release()
     data_store.store().stop()   # laufendes Nachschieben beenden (Daemon, haelt nicht auf)
-    app_logging.shutdown()   # restliche Meldungen schreiben; ein haengendes Netzlaufwerk haelt nicht auf
+    app_logging.shutdown()   # restliche Meldungen schreiben und kopieren; ein haengendes Netzlaufwerk haelt nicht auf
+    lock.release()           # erst jetzt: eine neue Instanz wuerde sonst gleichzeitig kopieren
     sys.exit(exit_code)
 
 

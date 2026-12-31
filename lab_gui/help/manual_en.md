@@ -692,8 +692,9 @@ time-window-limited ring buffer of the live charts.
   cannot be reached, everything stays local and is moved over once it is
   back (including older files from before the setting). At most 200 MB stay
   local; beyond that the oldest files not yet moved are deleted (noted in
-  the log). The log keeps writing locally to `labdash.log` and retries every
-  minute. Save dialogs and the folders for test sequences and blocks point
+  the log). The log is always written locally to `labdash.log` and copied to
+  the network drive every minute; after an outage LabControl catches up.
+  Save dialogs and the folders for test sequences and blocks point
   to the network drive when it is reachable. The lines below the field show
   where data currently goes and how many files are waiting. On the
   Raspberry Pi a folder on the SD card does not count as a network drive

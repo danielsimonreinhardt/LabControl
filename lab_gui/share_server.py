@@ -124,8 +124,8 @@ def _access_logger(enabled: bool) -> logging.Logger | None:
     log.propagate = False   # nicht zusaetzlich in labdash.log
     log.setLevel(logging.INFO)
     if not log.handlers:
-        # Normalfall: ueber app_logging (eigener Thread, bevorzugt Netzlaufwerk, sonst
-        # lokal); der direkte Dateihandler nur, wenn setup_logging nicht lief (Pruefskripte).
+        # Normalfall: ueber app_logging (eigener Thread, lokal mit Kopie auf dem
+        # Netzlaufwerk); der direkte Dateihandler nur, wenn setup_logging nicht lief (Pruefskripte).
         queued = app_logging.access_log_handler()
         if queued is not None:
             log.addHandler(queued)

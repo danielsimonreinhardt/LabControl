@@ -31,6 +31,9 @@ from partner_client import PartnerClient, PartnerError, PartnerSnapshot, normali
 logger = logging.getLogger(__name__)
 
 POLL_INTERVAL_S = 1.0
+# Nach dem Schalten (PI-113 a): sofort abfragen und kurz darauf noch einmal -- der Besitzer misst das Netzteil
+# nur alle 0,2 s, die erste Abfrage kann also noch den alten Messwert liefern
+AFTER_SWITCH_S = 0.4
 META_ACTION = "META"   # Name/Kachelfarbe aendern (send_meta, PI-43 b)
 # Belegung (PI-26 a): Lebenszeichen jede Sekunde; der Besitzer schaltet nach 3 s ohne ab, der Leitstand
 # bricht nach 3 s ohne bestaetigtes Lebenszeichen ab -- beide Seiten mit derselben Frist.
@@ -104,6 +107,7 @@ class PartnerLink(QObject):
         self._generation = itertools.count(1)
         self._current_gen = 0
         self._stop = threading.Event()
+        self._poll_now = threading.Event()      # geschaltet: nicht auf die naechste Abfrage warten (PI-113 a)
         self._poll_thread: threading.Thread | None = None
         self._actions: queue.Queue = queue.Queue()
         self._action_thread: threading.Thread | None = None
@@ -142,12 +146,13 @@ class PartnerLink(QObject):
         self._client = PartnerClient(url, config.get("token", ""), self._own_name)
         self._current_gen = next(self._generation)
         self._stop = threading.Event()
+        self._poll_now = threading.Event()
         self._actions = queue.Queue()
         self._poll_thread = threading.Thread(
-            target=self._poll_loop, args=(self._client, self._current_gen, self._stop),
+            target=self._poll_loop, args=(self._client, self._current_gen, self._stop, self._poll_now),
             name="PartnerPoll", daemon=True)
         self._action_thread = threading.Thread(
-            target=self._action_loop, args=(self._client, self._actions, self._stop),
+            target=self._action_loop, args=(self._client, self._actions, self._stop, self._poll_now),
             name="PartnerActions", daemon=True)
         self._poll_thread.start()
         self._action_thread.start()
@@ -161,6 +166,7 @@ class PartnerLink(QObject):
     def _shutdown_threads(self) -> None:
         self.release_lease()
         self._stop.set()
+        self._poll_now.set()      # Abfrage-Thread aufwecken
         self._actions.put(None)   # Befehls-Thread aufwecken
         self._current_gen = 0
         self._poll_thread = self._action_thread = None
@@ -219,7 +225,9 @@ class PartnerLink(QObject):
 
     # -- Threads -----------------------------------------------------------------
 
-    def _poll_loop(self, client: PartnerClient, generation: int, stop: threading.Event) -> None:
+    def _poll_loop(self, client: PartnerClient, generation: int, stop: threading.Event,
+                   poll_now: threading.Event) -> None:
+        pause = POLL_INTERVAL_S
         while not stop.is_set():
             try:
                 snap = client.snapshot()
@@ -229,9 +237,13 @@ class PartnerLink(QObject):
             except Exception as exc:   # nie den Thread verlieren
                 logger.exception("Verbund: Abfrage fehlgeschlagen")
                 self._polled.emit(generation, None, "bad_response", str(exc))
-            stop.wait(POLL_INTERVAL_S)
+            # Schaltet jemand waehrend der Abfrage, ist poll_now schon gesetzt: gleich noch einmal
+            switched = poll_now.wait(pause)
+            poll_now.clear()
+            pause = AFTER_SWITCH_S if switched else POLL_INTERVAL_S
 
-    def _action_loop(self, client: PartnerClient, actions: queue.Queue, stop: threading.Event) -> None:
+    def _action_loop(self, client: PartnerClient, actions: queue.Queue, stop: threading.Event,
+                     poll_now: threading.Event) -> None:
         while not stop.is_set():
             item = actions.get()
             if item is None or stop.is_set():
@@ -260,6 +272,8 @@ class PartnerLink(QObject):
                 logger.exception("%s -> FEHLER", what)
                 self.action_finished.emit(request_id, device_id, action, False, str(exc))
                 continue
+            finally:
+                poll_now.set()      # auch nach einem Fehler: vielleicht hat das Geraet doch geschaltet
             if payload.get("ok") is None:
                 logger.warning("%s -> unbestätigt (Gerät hat nicht rechtzeitig geantwortet)", what)
                 self.action_finished.emit(request_id, device_id, action, False, "unbestätigt, Werte prüfen")
@@ -407,7 +421,7 @@ class PartnerLink(QObject):
         /devices-off). Eigener Thread wie ALLE AUS. done(abgeschaltet, nicht erreichbar) kommt im GUI-Thread mit
         den IDs beim Partner. Kennt der Partner die Route nicht (aeltere Version), schaltet er zur Sicherheit
         ALLES ab (ALLE AUS). False, wenn der Verbund aus ist."""
-        client = self._client
+        client, poll_now = self._client, self._poll_now
         if client is None:
             return False
         request_id = next(self._request_ids)
@@ -438,6 +452,8 @@ class PartnerLink(QObject):
             except Exception:  # noqa: BLE001 -- nie den Thread verlieren
                 logger.exception("Verbund: Abschalten an %s fehlgeschlagen", client.base_url)
                 off, failed = [], ids
+            finally:
+                poll_now.set()
             logger.warning("Verbund: Abschalten an %s (%s): aus %s, nicht erreichbar %s", client.base_url, reason,
                            ", ".join(off) or "-", ", ".join(failed) or "-")
             self._devices_off_result.emit(request_id, off, failed)
@@ -454,7 +470,7 @@ class PartnerLink(QObject):
     def all_off(self, reason: str) -> bool:
         """ALLE AUS am Partner (PI-27 a). Eigener Thread, damit es nie hinter Bedienungen wartet.
         False, wenn der Verbund aus ist (dann gibt es nichts weiterzureichen)."""
-        client = self._client
+        client, poll_now = self._client, self._poll_now
         if client is None:
             return False
 
@@ -472,6 +488,8 @@ class PartnerLink(QObject):
                 logger.exception("Verbund: ALLE AUS an %s fehlgeschlagen", client.base_url)
                 self.all_off_finished.emit(False, str(exc))
                 return
+            finally:
+                poll_now.set()
             ok = payload.get("ok") is True
             logger.warning("Verbund: ALLE AUS an %s (%s) -> %s", client.base_url, reason,
                            "ok" if ok else "unbestätigt")

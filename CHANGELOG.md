@@ -4,7 +4,7 @@ Alle nennenswerten Änderungen an der Labor-Steuerungs-App. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach
 Semantic Versioning (`lab_gui/version.py`).
 
-## [1.1.0] – 2026-12-31
+## [1.0.14] – 2026-12-31
 
 ### Neu
 - **Multimeter Rigol DM858E und DM858** (`device-driver/rigol_dm858e`), neue Geräteart `dmm`:
