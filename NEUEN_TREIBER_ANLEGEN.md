@@ -143,6 +143,9 @@ zum Timeout und darf den Poll-Zyklus nicht einfrieren, siehe
 `DeviceWorker._probe_scpiscopes`), und ein Simulator auf SCPI-Ebene
 (`mock.SimulatedInstrument`), damit der echte Treibercode mitläuft.
 
+Dauert eine **Messung** selbst lange (Multimeter: bis zu Sekunden), ist `rigol_dm858e` die Vorlage: Alle Zugriffe
+laufen in einem eigenen Thread je Gerät (`lab_gui/dmm_pool.py`), Aktionen melden ihr Ergebnis über eine Fortsetzung.
+
 Für Geräte, die **über CAN** gesteuert werden, ist `battsim` die Vorlage: der
 Treiber ist ein `CanNode` (`can_bus/node.py`) mit `rx_ids`, `on_frame`,
 `due_frames`, `online` und `shutdown_frames`, ohne eigenen Bus. Konfiguriert

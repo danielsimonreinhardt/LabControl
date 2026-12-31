@@ -113,7 +113,7 @@ HINTS = {
 
 INSTRUCTIONS = """\
 Steuert reale Laborgeraete (Netzteile, elektronische Last, microHIL, Funktionsgenerator,
-Batterie-Simulator) ueber LabControl und misst mit Oszilloskopen. Das ist Hardware: ein falscher Befehl kann Prueflinge
+Batterie-Simulator, Multimeter) ueber LabControl und misst mit Oszilloskopen. Das ist Hardware: ein falscher Befehl kann Prueflinge
 beschaedigen.
 
 Vorgehen:
@@ -152,6 +152,10 @@ Vorgehen:
   BS_CELL_READ channel=Zelle und BS_STACK_READ lesen nur (Istwert in 'reading', V); vor einem
   Pruefling-Anschluss nach jedem Einschalten oder Flashen den Ablauf 'IO-131 BattSim Kartenzustand
   raeumen' fahren (kein Pruefling angeschlossen).
+- Multimeter Rigol DM858E (dmm): erst die Messfunktion (DMM_DCV, DMM_RES, ...), dann lesen (DMM_READ_V/A/OHM/HZ/MS/
+  NF/C, Wert in 'reading'). Lesen scheitert, wenn das Geraet etwas anderes misst oder ueberlaeuft (Feld overload=1).
+  Vor DMM_DCI/DMM_ACI den Nutzer fragen, wo die Messleitungen stecken: in den Strombuchsen ist das Multimeter fast ein
+  Kurzschluss. Vor Widerstand/Kapazitaet/Diode/Durchgang muss die Schaltung spannungsfrei sein.
 - Flashen (flash_device, nur auf Bitte des Nutzers): Datei liegt auf diesem Rechner, das Geraet am Bus seines
   Besitzers (auch '@<rechner>/...'). Nach dem Flashen des Batterie-Simulators gilt IO-131 (siehe oben).
   Neue Firmware (BattSimFW, Statusbotschaft 0x121): fail_reason nennt den Grund ('Timeout 0x130',
@@ -321,6 +325,9 @@ def control_device(device_id: str, action: str, value: float | None = None,
                 FG_FM_DEV, FG_FSK_*, FG_SWEEP_*, FG_LOAD (Ohm) -- siehe list_devices 'actions'.
       Batterie-Simulator  BS_* (siehe list_devices); Lese-Aktionen BS_CELL_READ channel=1..14 und BS_STACK_READ
                 aendern nichts und liefern den Istwert in 'reading' (V).
+      Multimeter  DMM_DCV | DMM_ACV | DMM_RES | ... (Messfunktion) | DMM_RANGE_AUTO | DMM_RANGE value=Stufe
+                (1 = kleinster Bereich) | DMM_SPEED_SLOW/MEDIUM/FAST; Lese-Aktionen DMM_READ_V, DMM_READ_A,
+                DMM_READ_OHM, DMM_READ_HZ, DMM_READ_MS, DMM_READ_NF, DMM_READ_C mit dem Messwert in 'reading'.
     'value' nur bei Aktionen mit Wert, 'channel' nur beim microHIL, Funktionsgenerator und Batterie-Simulator. Bei Erfolg kommt 'ok': true zurueck
     (das Geraet hat bestaetigt); mit 'status': 'pending' ist der Befehl unterwegs, sein Ausgang aber
     unbekannt -- dann mit read_device nachsehen. Fehler kommen als Werkzeugfehler mit Hinweis."""

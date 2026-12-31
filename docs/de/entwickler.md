@@ -142,6 +142,7 @@ flowchart LR
 9. **Ohne sichere USB-Erkennung:** Konfiguration in den Einstellungen. Vorlagen:
     - `can_bus`: eingetragene Interfaces
     - `unit_mso1000hd`: Netzwerkgerät mit Erkennung in eigenem Thread und SCPI-Simulator
+    - `rigol_dm858e`: langsames Messgerät mit eigenem Thread je Gerät (`lab_gui/dmm_pool.py`)
     - `battsim`: Gerät als `CanNode` an einem CAN-Interface
 10. **Testen:** erst gegen `mock.py` mit einer Prüfung in `tools/`, dann **am echten Gerät**. Viele Eigenheiten
     (abgelehnte Werte, Baudrate, Zahlenformate) zeigen sich erst dort.

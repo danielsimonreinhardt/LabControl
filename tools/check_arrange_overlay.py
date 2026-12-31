@@ -50,6 +50,10 @@ def drag(overlay, start: QPointF, end: QPointF, before_release=None) -> None:
     QTest.mousePress(overlay, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, a)
     for i in range(1, 6):
         QTest.mouseMove(overlay, a + (b - a) * i / 5)
+    # Der Finger ruht kurz am Ziel: die 5 groben Spruenge allein messen die letzte Zelle noch an der Vorschau des
+    # vorletzten Sprungs (Kachel landet vor einer zwei Zeilen hohen Kachel eine Zeile zu tief)
+    QTest.mouseMove(overlay, b + QPoint(0, 1))
+    QTest.mouseMove(overlay, b)
     if before_release is not None:
         before_release()
     QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, b)

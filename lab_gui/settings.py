@@ -16,7 +16,7 @@ from PySide6.QtCore import QObject, Signal
 from i18n import DEFAULT_LANGUAGE
 from live_state import DEFAULT_DEVICE_SHARE, default_share_config
 from paths import app_dir
-from remote_actions import CONTROL_KINDS, SCOPE_KINDS
+from remote_actions import CONTROL_KINDS, OUTPUT_KINDS, SCOPE_KINDS
 from safety import SAFETY_LIMIT_FIELDS, default_device_limits, device_kind
 
 SETTINGS_PATH = app_dir() / "settings.json"
@@ -81,6 +81,7 @@ class Settings(QObject):
     share_config_changed = Signal(dict)
     # Adressen der SCPI-Oszilloskope (IP oder VISA-Adresse), siehe scpi_scopes.
     scpi_scopes_changed = Signal(list)
+    multimeters_changed = Signal(list)   # Adressen der Multimeter (1.0.14), siehe multimeters
     fg_ports_changed = Signal(dict)   # PI-104 a: Port-Schluessel -> device_id
     # Verbund-Partner (PI-23 a, partner_link.py): kompletter Block wie share_config_changed.
     partner_config_changed = Signal(dict)
@@ -404,6 +405,22 @@ class Settings(QObject):
         self._data["scpi_scopes"] = cleaned
         self._save()
         self.scpi_scopes_changed.emit(list(cleaned))
+
+    @property
+    def multimeters(self) -> list[str]:
+        """Adressen der Multimeter (Rigol DM858/DM858E, 1.0.14), Form und Regeln wie scpi_scopes."""
+        stored = self._data.get("multimeters")
+        if not isinstance(stored, list):
+            return []
+        return [str(a).strip() for a in stored if str(a).strip()]
+
+    def set_multimeters(self, addresses: list[str]) -> None:
+        cleaned = [str(a).strip() for a in addresses if str(a).strip()]
+        if cleaned == self.multimeters:
+            return
+        self._data["multimeters"] = cleaned
+        self._save()
+        self.multimeters_changed.emit(list(cleaned))
 
     @property
     def battsim_voltage_limits(self) -> dict[str, float]:
@@ -818,6 +835,9 @@ class Settings(QObject):
         return {d for d in stored if isinstance(d, str)} if isinstance(stored, list) else set()
 
     def off_on_loss(self, device_id: str) -> bool:
+        # Geraete ohne Ausgang (Multimeter) haben nichts abzuschalten
+        if device_kind(device_id) in set(CONTROL_KINDS) - set(OUTPUT_KINDS):
+            return False
         return device_id not in self.keep_on_loss
 
     def set_off_on_loss(self, device_id: str, on: bool) -> None:

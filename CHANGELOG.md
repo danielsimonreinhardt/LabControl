@@ -4,6 +4,30 @@ Alle nennenswerten Änderungen an der Labor-Steuerungs-App. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach
 Semantic Versioning (`lab_gui/version.py`).
 
+## [1.0.14] – 2026-12-31
+
+### Neu
+- **Multimeter Rigol DM858E und DM858** (`device-driver/rigol_dm858e`), neue Geräteart `dmm`:
+  - **Anschluss:** LAN über VXI-11, ohne NI-VISA; USB nur mit installiertem VISA. Adresse in **Einstellungen →
+    Geräte → Multimeter im Netzwerk (Rigol DM858/DM858E)**, mehrere durch Komma.
+  - **Kachel:** Messwert, Messfunktion, Messbereich, Geschwindigkeit; Überlauf als „OL“. Umschalten am Gerät zieht
+    die Kachel nach. In der Übersicht Messwert, Funktion und Bereich.
+  - **12 Messfunktionen:** Gleich-/Wechselspannung, Gleich-/Wechselstrom, Widerstand 2-/4-Draht, Kapazität, Frequenz,
+    Periodendauer, Durchgang, Diode, Temperatur. Bereiche je nach Modell.
+  - **Testablauf:** Funktion, Bereich und Geschwindigkeit einstellen; je Messgröße eine Lese-Aktion mit Prüfung und
+    Variable. Sie scheitert, wenn das Gerät etwas anderes misst oder überläuft. Prüfgrenzen mit 6 Nachkommastellen.
+  - **Verlauf, Aufzeichnung, Laufbericht:** je Messgröße eine eigene Kurve mit fester Einheit.
+  - **Netzwerk/MCP und Verbund:** lesen, steuern, Lese-Aktionen mit Messwert in `reading`; Partnerkachel bedienbar.
+  - **Simulationsmodus:** simuliertes DM858E (`dmm:SIM`).
+  - Jedes Multimeter hat einen eigenen Thread: Eine lange Messung oder eine tote Adresse hält kein anderes Gerät auf.
+- **Dateiformat 8** (Bausteine 7) für Abläufe mit Multimeter-Schritten; alle anderen behalten ihr Format.
+
+### Geprüft
+- Mock: `check_rigol_dm858` (Treiber, pyvisa-Transport gegen einen lokalen SCPI-Server, Verbindungsabbruch und
+  Wiederverbinden, Dateiformat, Kachel, Ablauf, REST und Verbund mit zwei Hauptfenstern), dazu alle übrigen Prüfungen.
+- Hardware: noch nicht. Am DM858E prüfen: Verbindung über LAN, Dauer der Messung je Funktion, Verhalten der Anzeige am
+  Gerät, während LabControl misst (Liste in `device-driver/rigol_dm858e/README.md`).
+
 ## [1.0.13] – 2026-12-30
 
 ### Behoben

@@ -239,6 +239,9 @@ def _step_started_text(record: RunRecord, index: int) -> str:
             detail += f": {step.value:g}" + (f" {unit}" if unit else "")
     elif step.device_kind == "battsim":
         detail = battsim_step_detail(step)
+    elif step.device_kind == "dmm":
+        from testcase_model import dmm_step_detail
+        detail = dmm_step_detail(step)
     elif step.device_kind == "jlink":
         detail = Path(step.file_path).name if step.action == "JLINK_FLASH" else "–"
     elif step.device_kind == "uds":

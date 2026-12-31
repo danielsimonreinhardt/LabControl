@@ -562,15 +562,15 @@ def section_remote() -> None:
           all(remote_actions.REMOTE_ACTIONS["hil"][c].channels == n
               for c, n in tm.HIL_CHANNEL_COUNTS.items() if c in remote_actions.REMOTE_ACTIONS["hil"]))
     known = (set(tm.LOAD_ACTIONS) | set(tm.PSU_ACTIONS) | set(tm.HIL_ACTIONS) | set(tm.FG_ACTIONS)
-             | set(tm.BATTSIM_ACTIONS))
+             | set(tm.BATTSIM_ACTIONS) | set(tm.DMM_ACTIONS))
     check("jede Fernsteuer-Aktion ist ein bekannter Testeditor-Aktionscode",
           all(c in known for a in remote_actions.REMOTE_ACTIONS.values() for c in a))
     check("nie enthalten: CAN_SEND, PICO_*, ARB, microHIL-Lesen",
           not any(c in {"CAN_SEND", "ARB", "PSU_ARB", "HIL_IN_READ", "HIL_AIN_READ"} or c.startswith("PICO_")
                   for a in remote_actions.REMOTE_ACTIONS.values() for c in a))
     reads = {c for a in remote_actions.REMOTE_ACTIONS.values() for c, d in a.items() if d.reads}
-    check("Lese-Aktionen ueber das Netz: nur BS_CELL_READ und BS_STACK_READ (1.0.8, IO-131)",
-          reads == {"BS_CELL_READ", "BS_STACK_READ"}, str(sorted(reads)))
+    check("Lese-Aktionen ueber das Netz: nur Batterie-Simulator (1.0.8, IO-131) und Multimeter (1.0.14)",
+          reads == {"BS_CELL_READ", "BS_STACK_READ"} | set(tm.DMM_READ_ACTIONS), str(sorted(reads)))
     check("Lese-Aktionen sind Lese-Aktionen des Testeditors",
           reads <= set(tm.READ_ACTIONS))
 

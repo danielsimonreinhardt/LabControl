@@ -290,7 +290,7 @@ Ein kleiner HTTP-Server in LabControl, eingeschaltet unter **Einstellungen → N
 | Tabelle **Gerät / Geräte-ID / Lesen / Steuern / Messen** | Freigabe je Gerät |
 
 - Ohne **Lesen** ist ein Gerät über das Netz unsichtbar, auch mit erratener ID.
-- **Steuern** nur für Netzteil, Last, microHIL, Funktionsgenerator, Batterie-Simulator; **Messen** nur für
+- **Steuern** nur für Netzteil, Last, microHIL, Funktionsgenerator, Batterie-Simulator, Multimeter; **Messen** nur für
   Oszilloskope. CAN-Interfaces sind nie fernsteuerbar.
 - **Token** immer als Kopfzeile `Authorization: Bearer <TOKEN>`; nur lesende Anfragen nehmen ihn ersatzweise als
   `?token=` (z. B. ESP32). Behandle ihn wie ein Passwort.

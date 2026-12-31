@@ -18,6 +18,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
+from field_catalog import DMM_SIGNAL_FIELDS
+
 STATS_INTERVAL_MS = 500
 
 # (kind, field) -> (deutscher Basis-Anzeigename, Einheit) -- analog zu
@@ -29,6 +31,7 @@ FIELD_INFO: dict[tuple[str, str], tuple[str, str]] = {
     ("load", "power"): ("Leistung", "W"),
     ("psu", "voltage"): ("Spannung", "V"),
     ("psu", "current"): ("Strom", "A"),
+    **{("dmm", key): info for key, info in DMM_SIGNAL_FIELDS.items()},
 }
 
 
@@ -121,6 +124,12 @@ class Recorder(QObject):
     def on_psu_measurement(self, device_id: str, voltage: float, current: float, constant_current: bool) -> None:
         self._append(device_id, "voltage", voltage)
         self._append(device_id, "current", current)
+
+    @Slot(str, object)
+    def on_dmm_state(self, device_id: str, state: dict) -> None:
+        """Multimeter: der Wert unter seiner Messgroesse; Ueberlauf hat keinen Wert."""
+        if state.get("value") is not None:
+            self._append(device_id, state["quantity"], float(state["value"]))
 
     @Slot(object)
     def on_xcp_values(self, payload: dict) -> None:

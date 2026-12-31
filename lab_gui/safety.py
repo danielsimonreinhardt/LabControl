@@ -185,6 +185,11 @@ class SafetyMonitor(QObject):
         antwortet (device_worker._update_battsims), sonst device_removed."""
         self._last_seen[device_id] = time.monotonic()
 
+    @Slot(str, object)
+    def on_dmm_state(self, device_id: str, _state: object) -> None:
+        """Heartbeat wie on_fg_state: das Multimeter meldet nach jeder Messung."""
+        self._last_seen[device_id] = time.monotonic()
+
     @Slot(str, float, float, bool)
     def on_psu_measurement(
         self, device_id: str, voltage: float, current: float, _constant_current: bool

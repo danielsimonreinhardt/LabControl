@@ -57,6 +57,7 @@ class CheckDialog(QDialog):
         var_store_supported: bool = False,
         parent=None,
         requirement_ids: list[str] | None = None,
+        decimals: int = 3,
     ) -> None:
         """params: dict mit enabled/field/min/max/abort/store_var (siehe
         testcase_tab._build_action_row). is_arb steuert nur den Hinweis, dass
@@ -92,14 +93,16 @@ class CheckDialog(QDialog):
         self._populate_field_combo()
         self._form.addRow(" ", self._field_combo)
 
+        # Multimeter (decimals=6): bis 100 MΩ, sonst reichen 100000
+        limits = (-1e9, 1e9) if decimals > 3 else (-100000, 100000)
         self._min_spin = SteppedDoubleSpinBox()
-        self._min_spin.setDecimals(3)
-        self._min_spin.setRange(-100000, 100000)
+        self._min_spin.setDecimals(decimals)
+        self._min_spin.setRange(*limits)
         self._form.addRow(" ", self._min_spin)
 
         self._max_spin = SteppedDoubleSpinBox()
-        self._max_spin.setDecimals(3)
-        self._max_spin.setRange(-100000, 100000)
+        self._max_spin.setDecimals(decimals)
+        self._max_spin.setRange(*limits)
         self._form.addRow(" ", self._max_spin)
 
         self._abort_check = QCheckBox()
