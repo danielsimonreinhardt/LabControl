@@ -47,7 +47,8 @@ def device_kind_of(device_id: str) -> str:
     """Geraeteart aus der Kennung ("psu:0001", Partner "@pi/psu:0001")."""
     return device_id.rpartition("/")[2].partition(":")[0]
 
-DEVICE_KINDS = ("load", "psu", "can", "hil", "picoscope", "fg", "scpiscope", "battsim", "jlink", "uds", "xcp")
+DEVICE_KINDS = ("load", "psu", "can", "hil", "picoscope", "fg", "scpiscope", "battsim", "jlink", "uds", "xcp",
+                "dmm")
 
 # Aktionen, die einen Ausgang/Eingang EINschalten (Verriegelung FP-7 b)
 SWITCH_ON_ACTIONS = {"load": {"OUT_ON"}, "psu": {"PSU_OUT_ON"}}
@@ -314,6 +315,7 @@ class RunSession(QObject):
         runner.step_note.connect(recorder.on_step_note)   # PI-71 a: Bestaetigung, tatsaechliche Wartezeit
         worker.load_measurement.connect(recorder.on_load_measurement)
         worker.psu_measurement.connect(recorder.on_psu_measurement)
+        worker.dmm_state.connect(recorder.on_dmm_state)
 
         self.picoscope_test_running.connect(worker.set_test_running)
         self.close_picoscope_sessions.connect(worker.close_picoscope_sessions)

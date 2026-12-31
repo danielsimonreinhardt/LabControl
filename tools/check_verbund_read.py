@@ -149,8 +149,8 @@ def section_rest(executor, port) -> None:
         except PartnerError as exc:
             got = exc.code
         check(f"Kanal {channel} -> {code}", got == code, got)
-    check("Netz-Lese-Aktionen sind genau Zell- und Stapelspannung",
-          {c for a in remote_actions.REMOTE_ACTIONS.values() for c, d in a.items() if d.reads}
+    check("Netz-Lese-Aktionen (ohne Multimeter) sind genau Zell- und Stapelspannung",
+          {c for k, a in remote_actions.REMOTE_ACTIONS.items() if k != "dmm" for c, d in a.items() if d.reads}
           == {"BS_CELL_READ", "BS_STACK_READ"})
 
 

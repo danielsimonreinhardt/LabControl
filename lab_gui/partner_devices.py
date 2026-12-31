@@ -25,7 +25,7 @@ from PySide6.QtCore import QObject, Signal
 from verbund_ids import qualify, split
 
 # Geraetearten mit eigener Kachel
-KINDS = ("psu", "load", "can", "battsim", "fg", "hil", "picoscope", "scpiscope", "jlink")
+KINDS = ("psu", "load", "can", "battsim", "fg", "hil", "picoscope", "scpiscope", "jlink", "dmm")
 # Nur Anzeige (1.0.1, PI-67 a): Erfassen, Flashen, Pruefen, Reset nur an dem Rechner, an dem das Geraet haengt.
 # Nie bedienbar; Umbenennen/Umfaerben geht wie bei den anderen an den Besitzer (send_meta).
 DISPLAY_KINDS = ("picoscope", "scpiscope", "jlink")
@@ -109,6 +109,25 @@ def fg_state_from(fields: dict) -> dict:
     return state
 
 
+def dmm_state_from(fields: dict) -> dict | None:
+    """Umkehrung von LiveState.on_dmm_state. None, solange der Besitzer noch nichts gemessen hat (oder eine
+    Messfunktion meldet, die diese Version nicht kennt)."""
+    from rigol_dm858e.driver import FUNCTIONS, QUANTITIES
+    function = FUNCTIONS.get(str(fields.get("function") or ""))
+    if function is None:
+        return None
+    value = fields.get(function.quantity)
+    range_ = fields.get("range")
+    return {
+        "model": str(fields.get("model") or ""), "function": function.code, "quantity": function.quantity,
+        "unit": QUANTITIES[function.quantity][1],
+        "value": float(value) if isinstance(value, (int, float)) else None,
+        "overload": bool(_flag(fields.get("overload"))),
+        "range": float(range_) if isinstance(range_, (int, float)) else None,
+        "range_auto": _flag(fields.get("range_auto")), "speed": fields.get("speed") or None,
+    }
+
+
 def jlink_state_from(fields: dict) -> dict:
     """Umkehrung von LiveState.on_jlink_state: Felder -> Zustand wie jlink_service.state_changed."""
     state = {"device": fields.get("target") or "", "interface": fields.get("interface") or "SWD",
@@ -143,6 +162,7 @@ class PartnerDevices(QObject):
     can_stats = Signal(str, int, int)
     battsim_state = Signal(str, object)
     fg_state = Signal(str, object)
+    dmm_state = Signal(str, object)                # Multimeter (1.1.0), wie device_worker.dmm_state
     hil_digital_state = Signal(str, list, list)
     hil_relay_state = Signal(str, list)
     hil_analog_input = Signal(str, list)
@@ -272,6 +292,10 @@ class PartnerDevices(QObject):
             self.battsim_state.emit(rid, battsim_state_from(f))
         elif kind == "fg":
             self.fg_state.emit(rid, fg_state_from(f))
+        elif kind == "dmm":
+            state = dmm_state_from(f)
+            if state is not None:
+                self.dmm_state.emit(rid, state)
         elif kind == "hil":
             def series(prefix: str) -> list:
                 keys = sorted((k for k in f if k.startswith(prefix) and k[len(prefix):].isdigit()),
@@ -345,6 +369,9 @@ class PartnerDevices(QObject):
             section.fg_action.connect(
                 lambda d, code, v, ch: send(d, code, v if FG_PARAM_ACTIONS.get(code, ("", None))[1] is None else None,
                                             ch))
+        elif kind == "dmm":
+            from rigol_dm858e.driver import RANGE_ACTION
+            section.dmm_action.connect(lambda d, code, v: send(d, code, v if code == RANGE_ACTION else None))
         elif kind == "hil":
             section.set_output.connect(lambda d, ch, on: send(d, "HIL_OUT_ON" if on else "HIL_OUT_OFF", None, ch))
             section.set_relay.connect(lambda d, ch, on: send(d, "HIL_RELAY_ON" if on else "HIL_RELAY_OFF", None, ch))

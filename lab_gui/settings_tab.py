@@ -55,7 +55,7 @@ from icons import ICON_SIZE, IconButton
 from dut_editor import DutEditor
 from instruments_editor import InstrumentsEditor
 from interlock_editor import InterlockEditor
-from remote_actions import CONTROL_KINDS, SCOPE_KINDS
+from remote_actions import CONTROL_KINDS, OUTPUT_KINDS, SCOPE_KINDS
 from safety import SAFETY_LIMIT_FIELDS
 from settings import (
     SHARE_BIND_LAN,
@@ -578,7 +578,7 @@ class _ShareTable(QTableWidget):
     # remote_actions.CONTROL_KINDS (CAN ist lesbar, aber nie fernsteuerbar),
     # Messen nur fuer remote_actions.SCOPE_KINDS (Erfassungen ueber
     # Netzwerk/MCP, seit 0.16.0 -- vorher blieb das Oszilloskop ganz draussen).
-    SUPPORTED_KINDS = ("load", "psu", "can", "hil", "fg", "picoscope", "scpiscope", "battsim")
+    SUPPORTED_KINDS = ("load", "psu", "can", "hil", "fg", "picoscope", "scpiscope", "battsim", "dmm")
 
     def __init__(self) -> None:
         super().__init__(0, 6)
@@ -623,6 +623,8 @@ class _ShareTable(QTableWidget):
 
     @staticmethod
     def _off_on_loss_tooltip(kind: str) -> str:
+        if kind in CONTROL_KINDS and kind not in OUTPUT_KINDS:
+            return tr("Dieses Gerät hat keinen Ausgang")
         if kind in CONTROL_KINDS:
             return tr("Hat der Verbund-Partner (Testablauf oder Claude) das Gerät belegt und bleibt sein "
                       "Lebenszeichen 3 s aus, wird der Ausgang abgeschaltet. Ohne Haken bleibt er, wie er ist.")
@@ -704,11 +706,11 @@ class _ShareTable(QTableWidget):
         measure_cell = self._checkbox(device_id, self.COL_MEASURE, kind in SCOPE_KINDS)
         measure_cell.setToolTip(self._measure_tooltip(kind))
         self.setCellWidget(row, self.COL_MEASURE, measure_cell)
-        off_cell = self._checkbox(device_id, self.COL_OFF_ON_LOSS, kind in CONTROL_KINDS)
+        off_cell = self._checkbox(device_id, self.COL_OFF_ON_LOSS, kind in OUTPUT_KINDS)
         off_cell.setToolTip(self._off_on_loss_tooltip(kind))
         box = getattr(off_cell, "checkbox")
         box.blockSignals(True)
-        box.setChecked(kind in CONTROL_KINDS)   # Standard: abschalten; set_off_on_loss zieht den Stand nach
+        box.setChecked(kind in OUTPUT_KINDS)   # Standard: abschalten; set_off_on_loss zieht den Stand nach
         box.blockSignals(False)
         self.setCellWidget(row, self.COL_OFF_ON_LOSS, off_cell)
         self._apply_share(device_id)
@@ -770,6 +772,7 @@ class SettingsTab(QWidget):
     hide_offline_toggled = Signal(bool)
     can_configs_changed = Signal(list)  # list[dict]: interface/channel/bitrate/serial_baudrate/label/dbc_path
     scpi_scopes_changed = Signal(list)  # list[str]: Adressen der SCPI-Oszilloskope
+    multimeters_changed = Signal(list)  # list[str]: Adressen der Multimeter (1.1.0)
     # Nutzer hat die Rueckfrage in _on_reset_devices_clicked bereits mit Ja
     # bestaetigt -- main_window._on_reset_devices_requested fuehrt den
     # eigentlichen Reset aus (DeviceRegistry/Settings kennt dieses Widget
@@ -995,6 +998,14 @@ class SettingsTab(QWidget):
         self._scpi_edit.setPlaceholderText("192.168.1.50")
         self._scpi_edit.editingFinished.connect(self._on_scpi_edited)
         layout.addWidget(self._scpi_edit)
+        # Multimeter (1.1.0): ebenso Adressen von Hand
+        self._dmm_title = QLabel()
+        self._dmm_title.setStyleSheet("font-weight: bold;")
+        layout.addWidget(self._dmm_title)
+        self._dmm_edit = QLineEdit()
+        self._dmm_edit.setPlaceholderText("192.168.1.60")
+        self._dmm_edit.editingFinished.connect(self._on_dmm_edited)
+        layout.addWidget(self._dmm_edit)
 
         layout.addWidget(_separator())
         self._build_jlink_section(layout)
@@ -1117,11 +1128,24 @@ class SettingsTab(QWidget):
 
     def _on_scpi_edited(self) -> None:
         from unit_mso1000hd.driver import is_valid_address
-        parts = [p.strip() for p in self._scpi_edit.text().replace(";", ",").split(",")]
-        valid = [p for p in parts if p and is_valid_address(p)]
-        invalid = [p for p in parts if p and not is_valid_address(p)]
-        self._scpi_edit.setToolTip(tr("Ungültig und ignoriert: {items}", items=", ".join(invalid)) if invalid else "")
-        self.scpi_scopes_changed.emit(valid)
+        self.scpi_scopes_changed.emit(self._valid_addresses(self._scpi_edit, is_valid_address))
+
+    @staticmethod
+    def _valid_addresses(edit: QLineEdit, is_valid) -> list[str]:
+        """Durch Komma getrennte Adressen eines Felds; ungueltige nennt der Tooltip."""
+        parts = [p.strip() for p in edit.text().replace(";", ",").split(",")]
+        invalid = [p for p in parts if p and not is_valid(p)]
+        edit.setToolTip(tr("Ungültig und ignoriert: {items}", items=", ".join(invalid)) if invalid else "")
+        return [p for p in parts if p and is_valid(p)]
+
+    def set_multimeters(self, addresses: list[str]) -> None:
+        self._dmm_edit.blockSignals(True)
+        self._dmm_edit.setText(", ".join(addresses))
+        self._dmm_edit.blockSignals(False)
+
+    def _on_dmm_edited(self) -> None:
+        from rigol_dm858e.driver import is_valid_address
+        self.multimeters_changed.emit(self._valid_addresses(self._dmm_edit, is_valid_address))
 
     def _build_can_page(self) -> QWidget:
         """Reiter "CAN-Bus": explizit konfigurierte CAN-Interfaces (siehe
@@ -1506,6 +1530,7 @@ class SettingsTab(QWidget):
             )
         )
         self._scpi_title.setText(tr("Oszilloskope im Netzwerk (SCPI)"))
+        self._dmm_title.setText(tr("Multimeter im Netzwerk (Rigol DM858/DM858E)"))
         self._retranslate_jlink()
         for section in self._info_sections.values():
             section.retranslate()

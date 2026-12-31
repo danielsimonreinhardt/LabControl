@@ -133,7 +133,7 @@ TILE_SPANS: dict[str, tuple[int, int]] = {
 # Breite.
 TILE_SIZE_BY_KIND: dict[str, str] = {
     "load": "small", "psu": "small", "hil": "big", "fg": "big", "picoscope": "small", "scpiscope": "small",
-    "battsim": "big", "jlink": "small",
+    "battsim": "big", "jlink": "small", "dmm": "small",
 }
 
 # Obergrenze fuer das Strombegrenzung-Eingabefeld (HilControlGroup) -- rein
@@ -3388,6 +3388,9 @@ class ControlTab(QWidget):
         elif kind == "jlink":
             section = JLinkControlGroup(device_id, label)
             section.action_requested.connect(self.jlink_action_requested)
+        elif kind == "dmm":
+            from dmm_tile import DmmControlGroup   # Multimeter (1.1.0)
+            section = DmmControlGroup(device_id, label)
         elif kind == "xcp":
             from xcp_tile import XcpControlGroup   # Pruefling XCP (FT-10, 0.64.3)
             section = XcpControlGroup(device_id, label)
@@ -4064,6 +4067,14 @@ class ControlTab(QWidget):
         section = self._sections.get(device_id)
         if section is not None and hasattr(section, "set_values"):
             section.set_values(payload)
+
+    def set_dmm_online(self, device_id: str, online: bool) -> None:
+        self._set_online(device_id, online)
+
+    def set_dmm_state(self, device_id: str, state: dict) -> None:
+        section = self._sections.get(device_id)
+        if section is not None:
+            section.set_state(state)
 
     def set_jlink_online(self, device_id: str, online: bool) -> None:
         self._set_online(device_id, online)

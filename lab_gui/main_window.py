@@ -68,7 +68,7 @@ from pairing_dialog import PairConfirmDialog, PairingDialog, PairingSession
 from partner_client import normalize_url, resolve_partner_ip
 from partner_link import PartnerLink
 from partner_passthrough import LEASE_RUN as CLAUDE_LEASE_RUN, PartnerPassthrough
-from partner_devices import PartnerDevices
+from partner_devices import PartnerDevices, dmm_state_from, fields_of
 from share_remote import RemoteBridge
 from share_server import ShareServer, is_verbund_client
 from testcase_model import READ_ACTIONS, TestStep, is_arb_action
@@ -83,7 +83,8 @@ logger = logging.getLogger(__name__)
 
 # Touch-Profil: Kurznamen fuer die Status-Chips oben (MainWindow._short_name, GUI-Review UX-1)
 STATUS_KIND_SHORT = {"psu": "NT", "load": "Last", "can": "CAN", "hil": "HIL", "picoscope": "Scope",
-                     "scpiscope": "Scope", "fg": "FG", "battsim": "BS", "jlink": "JL", "uds": "ECU", "xcp": "XCP"}
+                     "scpiscope": "Scope", "fg": "FG", "battsim": "BS", "jlink": "JL", "uds": "ECU", "xcp": "XCP",
+                     "dmm": "DMM"}
 # Pruefling (FT-1): ein festes Geraet fuer Kachel, Uebersicht und Statusleiste
 UDS_DEVICE_ID = "uds:dut"
 XCP_DEVICE_ID = "xcp:dut"     # Pruefling ueber XCP (FT-10, 0.64.3): Kachel mit Messliste
@@ -360,6 +361,7 @@ class MainWindow(QMainWindow):
             can_configs=self._settings.can_configs,
             scpi_scopes=self._settings.scpi_scopes,
             fg_ports=fg_ports,
+            multimeters=self._settings.multimeters,
         )
         self._worker.moveToThread(self._thread)
         self._worker.fg_port_learned.connect(self._settings.learn_fg_port)
@@ -402,6 +404,11 @@ class MainWindow(QMainWindow):
         self._worker.battsim_state.connect(self.control_tab.set_battsim_state)
         self._worker.battsim_state.connect(self._live_state.on_battsim_state)
         self._worker.set_battsim_voltage_limits(self._settings.battsim_voltage_limits)
+        # Multimeter (1.1.0)
+        self._worker.dmm_connected.connect(self._on_dmm_connected)
+        for slot in (self.dashboard.update_dmm, self.control_tab.set_dmm_state, self.timeline_tab.update_dmm,
+                     self._recorder.on_dmm_state, self._live_state.on_dmm_state):
+            self._worker.dmm_state.connect(slot)
         self._worker.load_measurement.connect(self.dashboard.update_load)
         self._worker.psu_measurement.connect(self.dashboard.update_psu)
         self._worker.can_stats.connect(self.dashboard.update_can)
@@ -506,6 +513,7 @@ class MainWindow(QMainWindow):
         self._worker.hil_digital_state.connect(self._safety.on_hil_digital_state)
         self._worker.fg_state.connect(self._safety.on_fg_state)   # Heartbeat (PI-78 a)
         self._worker.battsim_state.connect(self._safety.on_battsim_state)
+        self._worker.dmm_state.connect(self._safety.on_dmm_state)
         self._worker.device_removed.connect(self._safety.on_device_removed)
         self._safety.all_off_requested.connect(self._worker.all_outputs_off)
         self._request_all_off.connect(self._worker.all_outputs_off)
@@ -609,6 +617,7 @@ class MainWindow(QMainWindow):
                 (pd.can_stats, (dash.update_can,)),
                 (pd.battsim_state, (dash.update_battsim, ctrl.set_battsim_state)),
                 (pd.fg_state, (dash.update_fg, ctrl.set_fg_state)),
+                (pd.dmm_state, (dash.update_dmm, ctrl.set_dmm_state)),
                 (pd.hil_digital_state, (dash.update_hil_digital, ctrl.set_hil_digital_state)),
                 (pd.hil_relay_state, (dash.update_hil_relays, ctrl.set_hil_relay_state)),
                 (pd.hil_analog_input, (dash.update_hil_analog_in,)),
@@ -1035,6 +1044,12 @@ class MainWindow(QMainWindow):
                 for sink in (self._test_runner, self._run_recorder, self._recorder):
                     sink.on_load_measurement(device_id, float(voltage), float(current), power)
                 self.timeline_tab.update_load(device_id, float(voltage), float(current), power)
+            elif kind == "dmm":
+                state = dmm_state_from(fields_of(tile))
+                if state is not None:
+                    for sink in (self._run_recorder, self._recorder):
+                        sink.on_dmm_state(device_id, state)
+                    self.timeline_tab.update_dmm(device_id, state)
             elif kind == "hil":
                 ain = [values.get(f"ain{n}") for n in range(1, 5)]
                 if all(isinstance(v, (int, float)) for v in ain):
@@ -1532,6 +1547,8 @@ class MainWindow(QMainWindow):
                 self._on_scpiscope_connected(device_id, False)
             elif kind == "battsim":
                 self._on_battsim_connected(device_id, False)
+            elif kind == "dmm":
+                self._on_dmm_connected(device_id, False)
             elif kind == "jlink":
                 self._set_online("jlink", device_id, False)
                 self.dashboard.set_jlink_online(device_id, False)
@@ -1622,6 +1639,8 @@ class MainWindow(QMainWindow):
             section.reset_fail.connect(self._worker.reset_battsim_fail)
             section.voltage_limit_changed.connect(self._settings.set_battsim_voltage_limit)
             section.voltage_limit_changed.connect(self._worker.set_battsim_voltage_limit)
+        elif kind == "dmm":
+            section.dmm_action.connect(self._worker.dmm_tile_action)
         elif kind == "jlink":
             pass   # Kachel meldet ueber control_tab.jlink_action_requested (siehe _wire_jlink)
         elif kind == "xcp":
@@ -1755,6 +1774,9 @@ class MainWindow(QMainWindow):
         self.settings_tab.set_scpi_scopes(self._settings.scpi_scopes)
         self.settings_tab.scpi_scopes_changed.connect(self._settings.set_scpi_scopes)
         self._settings.scpi_scopes_changed.connect(self._worker.set_scpi_scopes)
+        self.settings_tab.set_multimeters(self._settings.multimeters)
+        self.settings_tab.multimeters_changed.connect(self._settings.set_multimeters)
+        self._settings.multimeters_changed.connect(self._worker.set_multimeters)
 
     def _on_network_dir_changed(self, path: str) -> None:
         self._settings.set_network_dir(path)
@@ -3061,6 +3083,12 @@ class MainWindow(QMainWindow):
         self._set_online("battsim", device_id, online)
         self.dashboard.set_battsim_online(device_id, online)
         self.control_tab.set_battsim_online(device_id, online)
+
+    @Slot(str, bool)
+    def _on_dmm_connected(self, device_id: str, online: bool) -> None:
+        self._set_online("dmm", device_id, online)
+        self.dashboard.set_dmm_online(device_id, online)
+        self.control_tab.set_dmm_online(device_id, online)
 
     @Slot(str, bool)
     def _on_scpiscope_connected(self, device_id: str, online: bool) -> None:

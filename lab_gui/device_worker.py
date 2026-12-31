@@ -82,14 +82,16 @@ from unit_mso1000hd.driver import (
     register_resource as scpi_register_resource,
 )
 
+from dmm_pool import DmmPool
+from rigol_dm858e.driver import READ_ACTIONS as DMM_READ_ACTIONS
 from switch_log import SOURCE_ALL_OFF, SOURCE_REMOTE, SOURCE_RUN, SwitchLog
 
 logger = logging.getLogger(__name__)
 
 # Bedienungen ins Log (PI-15): Bezeichnung je Geraeteart und Aktionen, die nur lesen (nicht protokolliert)
 OPERATION_LABELS = {"psu": "Netzteil", "load": "Last", "fg": "Funktionsgenerator", "hil": "microHIL",
-                    "battsim": "Batterie-Simulator"}
-READ_ACTIONS = {"HIL_IN_READ", "HIL_AIN_READ", "BS_CELL_READ", "BS_STACK_READ"}
+                    "battsim": "Batterie-Simulator", "dmm": "Multimeter"}
+READ_ACTIONS = {"HIL_IN_READ", "HIL_AIN_READ", "BS_CELL_READ", "BS_STACK_READ", *DMM_READ_ACTIONS}
 # PI-81 a: Geraetearten mit Ausgang, deren Trennung ALLE AUS als "Ausgang unbekannt" meldet (Batterie-Simulator:
 # ohne zyklische Botschaften faellt er nach 4,5-6 s selbst in FAIL)
 SESSION_OUTPUT_KINDS = ("psu", "load", "fg", "hil")
@@ -593,9 +595,13 @@ class DeviceWorker(QObject):
     battsim_connected = Signal(str, bool)
     # device_id, Zustand als dict (siehe _battsim_state_dict), alle POLL_INTERVAL_MS.
     battsim_state = Signal(str, object)
+    # Multimeter (1.1.0, dmm_pool.py): online / Zustand wie rigol_dm858e.driver.DM858.state()
+    dmm_connected = Signal(str, bool)
+    dmm_state = Signal(str, object)
 
     def __init__(self, simulation_mode: bool = False, can_configs: list[dict] | None = None,
-                 scpi_scopes: list[str] | None = None, fg_ports: dict | None = None) -> None:
+                 scpi_scopes: list[str] | None = None, fg_ports: dict | None = None,
+                 multimeters: list[str] | None = None) -> None:
         super().__init__()
         # PI-104 a: CH340-Ports, an denen schon ein Generator erkannt wurde (Port-Schluessel -> device_id). Nur
         # diese oeffnet die automatische Suche; ein fremdes Geraet am CH340 (Board-Konsole) bleibt unberuehrt.
@@ -775,6 +781,12 @@ class DeviceWorker(QObject):
         self._scpi_probe_timer.timeout.connect(self._probe_scpiscopes)
         self._scpi_probe_done.connect(self._on_scpi_probe_done)
         self._reconnect_done.connect(self._on_reconnect_done)
+        # Multimeter: eigener Thread je Geraet (dmm_pool.py)
+        self._dmms = DmmPool(self)
+        self._dmms.set_addresses(multimeters or [])
+        self._dmms.connected.connect(self._on_dmm_connected)
+        self._dmms.identity.connect(lambda device_id, text: self.device_identity.emit(device_id, "dmm", text))
+        self._dmms.state.connect(self.dmm_state)
 
     @Slot()
     def start(self) -> None:
@@ -786,6 +798,8 @@ class DeviceWorker(QObject):
             self._add_mock_picoscope()
             self._add_mock_fg()
             self._add_mock_scpiscope()
+            self._dmms.set_simulated(True)
+        self._dmms.start()
         self._try_reconnect()
         self._reconnect_picoscope()
         self._probe_scpiscopes()
@@ -809,6 +823,7 @@ class DeviceWorker(QObject):
         (am Pi im Dienst-Log, 11.11.2026)."""
         for timer in self.findChildren(QTimer):
             timer.stop()
+        self._dmms.stop()
         for can_id in list(self._can_readers):
             self._stop_can_reader(can_id)
         for can_id, bus in list(self._can_buses.items()):
@@ -912,6 +927,8 @@ class DeviceWorker(QObject):
             self._add_mock_picoscope()
             self._add_mock_fg()
             self._add_mock_scpiscope()
+            self._dmms.set_simulated(True)
+            self._dmms.connect_missing()
         else:
             self._remove_mock_psu()
             self._remove_mock_load()
@@ -920,6 +937,31 @@ class DeviceWorker(QObject):
             self._remove_mock_picoscope()
             self._remove_mock_fg()
             self._remove_mock_scpiscope()
+            self._dmms.set_simulated(False)
+
+    # -- Multimeter (1.1.0) --------------------------------------------------
+
+    @Slot(list)
+    def set_multimeters(self, addresses: list) -> None:
+        """Adressliste aus den Einstellungen geaendert."""
+        self._dmms.set_addresses(list(addresses))
+        self._dmms.connect_missing()
+
+    def _on_dmm_connected(self, device_id: str, online: bool) -> None:
+        if online:
+            self.device_added.emit("dmm", device_id)
+            self.dmm_connected.emit(device_id, True)
+        else:
+            self.dmm_connected.emit(device_id, False)
+            self.device_removed.emit("dmm", device_id)
+
+    @Slot(str, str, float)
+    def dmm_tile_action(self, device_id: str, action: str, value: float) -> None:
+        """Bedienung aus der Kachel; Log und Schaltprotokoll, sobald das Geraet geantwortet hat."""
+        source = self._operation_source
+        self._dmms.run(device_id, action, value,
+                       lambda ok, message, _reading: self._finish_operate("dmm", device_id, action, value, 0, ok,
+                                                                          message, source))
 
     # -- CAN-Interface-Konfiguration (siehe settings.py: can_configs) --------
     # Anders als Last/Netzteil kein Hotplug: welche Interfaces ueberhaupt
@@ -2834,6 +2876,9 @@ class DeviceWorker(QObject):
                     self._emit_restbus(device_id)
                 off.append(device_id)
                 continue
+            if self._dmms.is_connected(device_id):   # Multimeter: kein Ausgang, nichts abzuschalten
+                off.append(device_id)
+                continue
             found = False
             for devices, kill in kills:
                 device = devices.get(device_id)
@@ -3389,6 +3434,11 @@ class DeviceWorker(QObject):
                          lambda ok, message: self._finish_execute(device_id, kind, action, value, channel, ok,
                                                                   message, 0.0))
             return
+        if kind == "dmm":   # Messung im Thread des Multimeters, meldet danach (1.1.0)
+            self._dmms.run(device_id, action, value,
+                           lambda ok, message, reading: self._finish_execute(device_id, kind, action, value, channel,
+                                                                             ok, message, reading))
+            return
         ok, message, read_value = self._dispatch_action(device_id, kind, action, value, channel)
         self._finish_execute(device_id, kind, action, value, channel, ok, message, read_value)
 
@@ -3420,6 +3470,12 @@ class DeviceWorker(QObject):
             self._run_fg(device_id, action, value, channel,
                          lambda ok, message: self._finish_remote(request_id, device_id, kind, action, value,
                                                                  channel, source, ok, message, 0.0))
+            return
+        if kind == "dmm":
+            self._dmms.run(device_id, action, value,
+                           lambda ok, message, reading: self._finish_remote(request_id, device_id, kind, action,
+                                                                            value, channel, source, ok, message,
+                                                                            reading))
             return
         ok, message, read_value = self._dispatch_action(device_id, kind, action, value, channel)
         self._finish_remote(request_id, device_id, kind, action, value, channel, source, ok, message, read_value)

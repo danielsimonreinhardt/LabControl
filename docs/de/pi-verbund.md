@@ -314,7 +314,7 @@ Optional legt **Anzeigename:** fest, wie der Partner heißt; sonst gilt sein Rec
 
 ### Partnergeräte
 
-- Netzteile, Lasten, Funktionsgeneratoren, microHIL und Batterie-Simulator des Partners erscheinen in Übersicht
+- Netzteile, Lasten, Funktionsgeneratoren, microHIL, Multimeter und Batterie-Simulator des Partners erscheinen in Übersicht
   und Steuerung mit denselben Kacheln; CAN-Interfaces nur in der Übersicht.
 - Merkmal: ein **Netzwerk-Symbol** hinter dem Kacheltitel, der Tooltip nennt den Rechner.
 - Name und Kachelfarbe kommen vom Besitzer; Umbenennen in der Partnerkachel ändert den Namen dort. Die Anordnung

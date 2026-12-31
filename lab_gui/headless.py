@@ -132,12 +132,12 @@ class _Rig:
             self.recorder.on_device_known(kind, device_id, label)
         self.thread = QThread()
         self.worker = DeviceWorker(simulation_mode=simulation, can_configs=settings.can_configs,
-                                   scpi_scopes=settings.scpi_scopes)
+                                   scpi_scopes=settings.scpi_scopes, multimeters=settings.multimeters)
         self.worker.moveToThread(self.thread)
         self.worker.set_battsim_voltage_limits(settings.battsim_voltage_limits)
         self.worker.device_added.connect(self.registry.on_device_added)
         self.worker.device_removed.connect(self.registry.on_device_removed)
-        for kind in ("load", "psu", "can", "hil", "fg", "picoscope", "scpiscope", "battsim"):
+        for kind in ("load", "psu", "can", "hil", "fg", "picoscope", "scpiscope", "battsim", "dmm"):
             getattr(self.worker, f"{kind}_connected").connect(
                 lambda device_id, online, kind=kind: self.directory.set_online(kind, device_id, online))
         self.safety = SafetyMonitor(settings.safety_limits)
@@ -147,6 +147,7 @@ class _Rig:
         self.worker.hil_digital_state.connect(self.safety.on_hil_digital_state)
         self.worker.fg_state.connect(self.safety.on_fg_state)   # Heartbeat (PI-78 a)
         self.worker.battsim_state.connect(self.safety.on_battsim_state)
+        self.worker.dmm_state.connect(self.safety.on_dmm_state)
         self.worker.device_removed.connect(self.safety.on_device_removed)
         self.safety.all_off_requested.connect(self.worker.all_outputs_off)
         self.interlock = Interlock(settings.interlock_groups, self.directory.is_online)

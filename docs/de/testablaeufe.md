@@ -67,6 +67,9 @@ Wertebereiche = Grenzen des Eingabefelds; zusätzlich gelten die Grenzwerte aus 
 | **Batterie-Simulator** | Fernsteuerung EIN/AUS, Ausgang EIN/AUS, Alle Zellen EIN/AUS, FAIL zurücksetzen | – |
 | | Zellspannung setzen / Alle Zellspannungen setzen | Zelle 1–14, 0–5 V / 0–5 V |
 | | Zelle EIN, Zelle AUS, Zellspannung lesen / Stapelspannung lesen | Zelle 1–14 (lesen liefert V) / liefert V |
+| **Multimeter** (Rigol DM858E) | Messfunktion wählen, z. B. Gleichspannung messen; Messbereich automatisch; Messgeschwindigkeit Schnell/Mittel/Langsam | – |
+| | Messbereich fest | Stufe 1–8, 1 = kleinster Bereich der eingestellten Funktion (Gleichspannung: 1 = 100 mV … 5 = 1000 V) |
+| | Spannung / Strom / Widerstand / Frequenz / Periodendauer / Kapazität / Temperatur lesen | löst eine Messung aus, liefert V / A / Ω / Hz / ms / nF / °C; scheitert, wenn das Gerät etwas anderes misst oder überläuft |
 | **CAN-Bus** | CAN-Frame senden; Restbus starten, Restbus stoppen, Restbus-Signal setzen | über **CAN-Frame definieren…** (ID, Datenbytes, 29-Bit); Restbus siehe [Prüfling](pruefling.md) |
 | **J-Link** | Firmware flashen, Reset, Anhalten, Starten, Verbindung prüfen | Firmware-Datei bei „Firmware flashen“ |
 | **Prüfling (UDS)** | Session wechseln, Entsperren, DID lesen, DID schreiben, Fehlerspeicher lesen, Fehlerspeicher löschen, Routine, Reset, Rohe Anfrage, Firmware flashen (CAN) | über **UDS-Parameter…** |
@@ -613,6 +616,8 @@ Gleiche Prüfungen und Sicherheitsabschaltung wie im Editor; keine Haltepunkte, 
   Kennung in `params.key`, `duration` = Höchstzeit). Bausteine: Format 5.
 - Format 7 (ab 1.0.1), sobald der Ablauf einen **Abbruch-Block** enthält (`"step_type": "on_abort"` … `"end"`).
   Bausteine: Format 6.
+- Format 8 (ab 1.1.0), sobald der Ablauf Multimeter-Schritte enthält (`device_kind` `dmm`, Aktionen `DMM_…`).
+  Bausteine: Format 7.
 - Unbekannte Felder bleiben beim Laden und Speichern erhalten.
 
 Gekürztes Beispiel (die App schreibt je Schritt alle Felder):

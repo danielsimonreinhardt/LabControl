@@ -46,7 +46,7 @@ flowchart TB
 | Vollbild | Fenster im Vollbild bzw. zurück (nur am PC, nicht in der Touch-Bedienung) |
 | **ALLE AUS** | schaltet sofort alle Ausgänge ab |
 
-- Kurznamen: **NT** Netzteil, **Last**, **CAN**, **HIL**, **Scope** Oszilloskop, **FG** Funktionsgenerator,
+- Kurznamen: **NT** Netzteil, **Last**, **CAN**, **HIL**, **Scope** Oszilloskop, **FG** Funktionsgenerator, **DMM** Multimeter,
   **BS** Batterie-Simulator, **JL** J-Link, **ECU** Prüfling (UDS), **XCP** Prüfling (XCP), jeweils mit Nummer.
 - Geräte ohne Nummer im Namen zeigen den gekürzten Namen; der volle Name steht im Tooltip.
 - Klick auf die Chips öffnet **„Gerätezustand“**: Sicherheit, Verbund, MCP und alle Geräte mit vollem Namen.
@@ -160,7 +160,7 @@ Klick wiederherstellen.
 | Funktionsgenerator | je Kanal Form, Frequenz, Amplitude, Offset, Tastverhältnis (nur bei Puls), Ausgang; Phase; in DC nur „Spannung“ |
 | microHIL | Digitalausgänge, Analogausgänge, PWM, Relais, 12-V-Ausgänge, Stromgrenzen |
 | Batterie-Simulator | Sollwerte und Freigaben der Zellen, **nicht** Fernsteuerung und Ausgang |
-| CAN, Oszilloskop, J-Link, Prüfling | nichts |
+| CAN, Oszilloskop, Multimeter, J-Link, Prüfling | nichts |
 
 !!! warning "Preset laden schaltet Ausgänge"
     Ein Preset schaltet Ausgänge so, wie sie beim Speichern waren – auch **ein**. Die
@@ -276,7 +276,7 @@ Fünf Reiter; alles wird sofort übernommen und in `settings.json` gespeichert.
 | Reiter | Inhalt | Details |
 |---|---|---|
 | **Allgemein** | Simulationsmodus, Dark Mode, Touch-Bedienung, Desktop-Benachrichtigungen, Kachelfarben, nicht verbundene Geräte ausblenden, Sprache, Netzlaufwerk, Anforderungsregister, Hilfe (Fragezeichen) | unten, [Schnellstart](schnellstart.md#gemeinsamer-ordner-netzlaufwerk), [Testabläufe](testablaeufe.md) |
-| **Geräte** | Gerät entfernen …, Nicht verbundene Geräte löschen, Alle Geräte löschen, Generator suchen …, Oszilloskope im Netzwerk (SCPI), J-Link, Firmware des microHIL, Messmittel, Prüfling (UDS/XCP, Flashen) | [Geräte einrichten](geraete.md), [Prüfling](pruefling.md) |
+| **Geräte** | Gerät entfernen …, Nicht verbundene Geräte löschen, Alle Geräte löschen, Generator suchen …, Oszilloskope im Netzwerk (SCPI), Multimeter im Netzwerk, J-Link, Firmware des microHIL, Messmittel, Prüfling (UDS/XCP, Flashen) | [Geräte einrichten](geraete.md), [Prüfling](pruefling.md) |
 | **CAN-Bus** | CAN-Interfaces mit Kanal, Bitrate, Bezeichnung, DBC-Datei und „Gerät am Bus“ | [Geräte einrichten](geraete.md) |
 | **Sicherheit** | Grenzwerte je Netzteil und Last, Verriegelung Netzteil/Last | [Sicherheit](#sicherheit) |
 | **Netzwerk** | Freigabe im lokalen Netzwerk, Claude (MCP) darf steuern, Port, Token, gekoppelte Programme, Freigaben je Gerät, Verbund | [Automatisierung](automatisierung.md), [Raspberry Pi und Verbund](pi-verbund.md) |
@@ -339,7 +339,7 @@ gesetztem Häkchen.
 | Auslöser | Wann | Meldung im Banner |
 |---|---|---|
 | Grenzwert | jede Messung des Geräts liegt über einem aktiven Grenzwert, mit oder ohne Testablauf | „Grenzwert überschritten: …“ |
-| veraltete Messwerte | nur im Testablauf: beteiligtes Gerät getrennt oder 2 s ohne Messwert, Funktionsgenerator 5 s (schützt unbeaufsichtigte Läufe) | „Messwerte veraltet für Gerät …“ |
+| veraltete Messwerte | nur im Testablauf: beteiligtes Gerät getrennt oder 2 s ohne Messwert, Funktionsgenerator 5 s, Multimeter 12 s (schützt unbeaufsichtigte Läufe) | „Messwerte veraltet für Gerät …“ |
 
 Folgen der **Sicherheitsabschaltung**:
 

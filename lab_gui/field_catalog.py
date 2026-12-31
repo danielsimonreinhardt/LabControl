@@ -19,6 +19,7 @@ Netzwerk-Freigabe -- wer das spaeter angeht, faengt bei diesem Kommentar an.
 from __future__ import annotations
 
 from jds66xx.driver import STALE_TIMEOUT_S as FG_STALE_TIMEOUT_S
+from rigol_dm858e.driver import QUANTITIES as DMM_QUANTITIES, STALE_TIMEOUT_S as DMM_STALE_TIMEOUT_S
 from microhil.driver import AIN_COUNT, IN_COUNT, OUT_COUNT, PWR12_COUNT, RELAY_COUNT
 from verbund_ids import split as split_device_id
 
@@ -50,7 +51,11 @@ HIL_SIGNAL_FIELDS = {
     **{f"out{n}": (f"Digitalausgang {n}", "") for n in range(1, OUT_COUNT + 1)},
     **{f"rel{n}": (f"Relais {n}", "") for n in range(1, RELAY_COUNT + 1)},
 }
-KIND_FIELDS = {"load": LOAD_SIGNAL_FIELDS, "psu": PSU_SIGNAL_FIELDS, "hil": HIL_SIGNAL_FIELDS}
+# Multimeter (1.1.0): je Messgroesse ein eigenes Feld mit fester Einheit -- schaltet das Geraet von Volt auf Ohm
+# um, laeuft die Spannungskurve nicht mit Ohm-Werten weiter.
+DMM_SIGNAL_FIELDS = {key: (name, unit) for key, (name, unit, _factor) in DMM_QUANTITIES.items()}
+KIND_FIELDS = {"load": LOAD_SIGNAL_FIELDS, "psu": PSU_SIGNAL_FIELDS, "hil": HIL_SIGNAL_FIELDS,
+               "dmm": DMM_SIGNAL_FIELDS}
 
 # -- Nicht plotbare Zusatzfelder ------------------------------------------
 # Zustandsfelder, die es NUR ueber die Netzwerk-Freigabe und im Dashboard
@@ -105,6 +110,11 @@ FG_STATE_FIELDS = {
     "sweep_stop": ("Stoppfrequenz", "Hz"),
     "sweep_time": ("Wobbelzeit", "s"),
 }
+# Multimeter: Einstellungen und Ueberlauf (1 = Messwert ausserhalb des Bereichs, das Feld der Messgroesse ist leer)
+DMM_STATE_FIELDS = {
+    "function": ("Messfunktion", ""), "overload": ("Überlauf", ""), "range": ("Messbereich", ""),
+    "range_auto": ("Bereichsautomatik", ""), "speed": ("Messgeschwindigkeit", ""), "model": ("Modell", ""),
+}
 FG_PARAM_FIELD_ORDER = ["profile", "mode", "load", "mod_wave", "mod_freq", "am_depth", "fm_dev", "fsk_rate",
                         "fsk_freq", "sweep_type", "sweep_start", "sweep_stop", "sweep_time"]
 # Batterie-Simulator (seit 0.22.0): Zustand und je Zelle Istwert, Sollwert und
@@ -145,6 +155,7 @@ FIELD_DEFS: dict[tuple[str, str], tuple[str, str]] = {
     **{("scpiscope", f): v for f, v in PICOSCOPE_STATE_FIELDS.items()},
     **{("fg", f): v for f, v in FG_STATE_FIELDS.items()},
     **{("battsim", f): v for f, v in BATTSIM_STATE_FIELDS.items()},
+    **{("dmm", f): v for f, v in {**DMM_SIGNAL_FIELDS, **DMM_STATE_FIELDS}.items()},
     **{("jlink", f): v for f, v in JLINK_STATE_FIELDS.items()},
 }
 
@@ -163,6 +174,7 @@ KIND_FIELD_ORDER: dict[str, list[str]] = {
     "fg": [f"{k}{n}" for n in (1, 2) for k in ("out", "wave", "freq", "ampl", "offs", "duty")] + ["phase"]
           + FG_PARAM_FIELD_ORDER,
     "battsim": list(BATTSIM_STATE_FIELDS),
+    "dmm": [*DMM_SIGNAL_FIELDS, *DMM_STATE_FIELDS],
 }
 
 # Geraete, die nur bei einer Aenderung melden (Zustand statt laufender Messwerte): ihr Stand veraltet nicht
@@ -174,7 +186,7 @@ STATE_ONLY_KINDS = ("picoscope", "scpiscope", "jlink")
 # (live_state; beim Verbund-Partner kommt es so mit der Kachel an). Standard 2 s; eine Geraeteart, die
 # ihre Werte langsamer liefert, nennt ihre Grenze im Treiber.
 DEFAULT_STALE_TIMEOUT_S = 2.0
-KIND_STALE_TIMEOUT_S: dict[str, float] = {"fg": FG_STALE_TIMEOUT_S}
+KIND_STALE_TIMEOUT_S: dict[str, float] = {"fg": FG_STALE_TIMEOUT_S, "dmm": DMM_STALE_TIMEOUT_S}
 
 
 def kind_stale_timeout_s(kind: str) -> float:

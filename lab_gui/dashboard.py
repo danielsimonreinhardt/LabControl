@@ -42,6 +42,8 @@ from i18n import Translator, tr
 from icons import IconButton
 from jds66xx.driver import WAVE_DC
 from fg_profiles import module_of_state as fg_module_of_state
+from dmm_tile import range_text as dmm_range_text, value_text as dmm_value_text
+from rigol_dm858e.driver import FUNCTIONS as DMM_FUNCTIONS
 from microhil_panel import MicroHilPanel
 from no_device_tile import NoDeviceTile, OfflineBadge, offline_group_qss
 from picoscope2000.driver import launch_app as launch_picoscope_app
@@ -154,6 +156,9 @@ FIELD_DEFS: dict[str, tuple[str, str]] = {
     "ud_dtcs": ("DTCs", ""),
     "ud_last": ("Zuletzt", ""),
     "xc_state": ("Messliste", ""),
+    "dm_value": ("Messwert", ""),
+    "dm_function": ("Messfunktion", ""),
+    "dm_range": ("Messbereich", ""),
     "xc_last": ("Zuletzt", ""),
 }
 LOAD_FIELD_KEYS = ["voltage", "current", "power", "mode"]
@@ -164,15 +169,16 @@ BATTSIM_FIELD_KEYS = ["bs_state", "bs_output", "bs_stack", "bs_cell_min", "bs_ce
 JLINK_FIELD_KEYS = ["jl_target", "jl_vtref", "jl_last"]
 UDS_FIELD_KEYS = ["ud_session", "ud_dtcs", "ud_last"]
 XCP_FIELD_KEYS = ["xc_state", "xc_last"]
+DMM_FIELD_KEYS = ["dm_value", "dm_function", "dm_range"]
 KIND_TITLE = {"load": "Elektronische Last", "psu": "Labornetzteil", "can": "CAN-Bus",
               "fg": "Funktionsgenerator", "battsim": "Batterie-Simulator", "jlink": "J-Link",
-              "uds": "Prüfling (UDS)", "xcp": "Prüfling (XCP)"}
+              "uds": "Prüfling (UDS)", "xcp": "Prüfling (XCP)", "dmm": "Multimeter"}
 # Ersetzt die bisherige Geraeteart-Textzeile im Normal-Panel: platzsparendes
 # Icon unten rechts im Panel statt einer eigenen Zeile, voller Name als
 # Tooltip (siehe KIND_TITLE) weiterhin erreichbar.
 KIND_ICON = {"load": "mdi.resistor", "psu": "mdi.power-plug-outline", "can": "mdi.chip",
              "fg": "mdi.sine-wave", "battsim": "mdi.battery-charging-outline", "jlink": "mdi.chip",
-             "uds": "mdi.car-connected", "xcp": "mdi.chart-line"}
+             "uds": "mdi.car-connected", "xcp": "mdi.chart-line", "dmm": "mdi.speedometer"}
 
 # "Verbindung getrennt"-Kennzeichnung oben rechts im Panel: no_device_tile.OfflineBadge (Symbol
 # mdi.close-network-outline + "getrennt", Theme-Farben); Position per resizeEvent nachgefuehrt, da die
@@ -203,6 +209,9 @@ FIELD_ICONS: dict[str, str] = {
     "ud_dtcs": "mdi.alert-circle-outline",
     "ud_last": "mdi.history",
     "xc_state": "mdi.chart-line",
+    "dm_value": "mdi.speedometer",
+    "dm_function": "mdi.swap-horizontal-bold",
+    "dm_range": "mdi.arrow-expand-horizontal",
     "xc_last": "mdi.history",
 }
 
@@ -1574,7 +1583,7 @@ class DashboardWidget(QGroupBox):
             else:
                 field_keys = {"load": LOAD_FIELD_KEYS, "psu": PSU_FIELD_KEYS, "fg": FG_FIELD_KEYS,
                               "battsim": BATTSIM_FIELD_KEYS, "jlink": JLINK_FIELD_KEYS,
-                              "uds": UDS_FIELD_KEYS, "xcp": XCP_FIELD_KEYS}.get(
+                              "uds": UDS_FIELD_KEYS, "xcp": XCP_FIELD_KEYS, "dmm": DMM_FIELD_KEYS}.get(
                     kind, CAN_FIELD_KEYS
                 )
                 panel = _DevicePanel(kind, device_id, label, field_keys)
@@ -1666,6 +1675,19 @@ class DashboardWidget(QGroupBox):
     @Slot(str, bool)
     def set_battsim_online(self, device_id: str, online: bool) -> None:
         self._set_online(device_id, online)
+
+    @Slot(str, bool)
+    def set_dmm_online(self, device_id: str, online: bool) -> None:
+        self._set_online(device_id, online)
+
+    @Slot(str, object)
+    def update_dmm(self, device_id: str, state: dict) -> None:
+        panel = self._panels.get(device_id)
+        if panel is None:
+            return
+        panel.set_value("dm_value", dmm_value_text(state))
+        panel.set_value("dm_function", tr(DMM_FUNCTIONS[state["function"]].label))
+        panel.set_value("dm_range", dmm_range_text(state))
 
     @Slot(str, bool)
     def set_jlink_online(self, device_id: str, online: bool) -> None:

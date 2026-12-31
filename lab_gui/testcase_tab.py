@@ -73,6 +73,9 @@ from testcase_model import (
     ACTION_VALUE_RANGE,
     ARB_TARGETS,
     BATTSIM_CHECK_FIELD_LABELS,
+    DMM_CHECK_FIELD_LABELS,
+    DMM_READ_CHECK_FIELD,
+    dmm_step_detail,
     BATTSIM_READ_CHECK_FIELD,
     COND_FIELD_UNITS,
     COND_DEVICE_KINDS,
@@ -1554,7 +1557,8 @@ class TestcaseTab(QWidget):
             field_choices = None
             field_code = (HIL_READ_CHECK_FIELD.get(code) or PICO_READ_CHECK_FIELD.get(code)
                           or BATTSIM_READ_CHECK_FIELD.get(code) or UDS_READ_CHECK_FIELD.get(code)
-                          or XCP_READ_CHECK_FIELD.get(code) or SCOPE_READ_CHECK_FIELD.get(code))
+                          or XCP_READ_CHECK_FIELD.get(code) or SCOPE_READ_CHECK_FIELD.get(code)
+                          or DMM_READ_CHECK_FIELD.get(code))
             if field_code is not None:
                 # Nur der eine Wert, den die jeweilige Lese-Aktion (HIL_AIN_READ/
                 # HIL_IN_READ/PICO_*) tatsaechlich liefert -- die drei
@@ -1563,7 +1567,8 @@ class TestcaseTab(QWidget):
                 unit = COND_FIELD_UNITS.get(field_code, "")
                 label = (HIL_CHECK_FIELD_LABELS.get(field_code) or PICO_CHECK_FIELD_LABELS.get(field_code)
                          or BATTSIM_CHECK_FIELD_LABELS.get(field_code) or UDS_CHECK_FIELD_LABELS.get(field_code)
-                         or XCP_CHECK_FIELD_LABELS.get(field_code) or SCOPE_CHECK_FIELD_LABELS[field_code])
+                         or XCP_CHECK_FIELD_LABELS.get(field_code) or DMM_CHECK_FIELD_LABELS.get(field_code)
+                         or SCOPE_CHECK_FIELD_LABELS[field_code])
                 if code in SCOPE_ACTIONS:   # PI-72 a: der im Warteschritt gewaehlte Kennwert mit Einheit
                     unit = scope_steps.unit(uds_page._params)
                     label = scope_steps.measurement_label(
@@ -1581,6 +1586,7 @@ class TestcaseTab(QWidget):
                 var_store_supported=var_store_supported,
                 parent=self,
                 requirement_ids=self._requirement_ids(),
+                decimals=6 if code in DMM_READ_CHECK_FIELD else 3,   # Multimeter: µV/µA
             )
             if dialog.exec() == CheckDialog.DialogCode.Accepted:
                 check_page._check_params = dialog.params()
@@ -3542,6 +3548,8 @@ class TestcaseTab(QWidget):
                 detail += f": {step.value:g}"
         elif step.device_kind == "battsim":
             detail = battsim_step_detail(step)
+        elif step.device_kind == "dmm":
+            detail = dmm_step_detail(step)
         elif step.action in SCOPE_ACTIONS:
             detail = scope_steps.summary(step.action, step.params, step.device_kind)
         elif step.device_kind == "picoscope":

@@ -242,6 +242,12 @@ class RunRecorder(QObject):
         # das HCS-34xx meldet keine eigene Leistungsmessung.
         self._record.samples.append(Sample(now, device_id, "power", voltage * current))
 
+    @Slot(str, object)
+    def on_dmm_state(self, device_id: str, state: dict) -> None:
+        if not self._active or self._record is None or state.get("value") is None:
+            return
+        self._record.samples.append(Sample(time.time(), device_id, state["quantity"], float(state["value"])))
+
     # -- Geraeteregistrierung (von DeviceRegistry gespeist) ---------------------
 
     @Slot(str, str, str)

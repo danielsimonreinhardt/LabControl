@@ -15,6 +15,7 @@ from fg_profiles import MAX_AMPLITUDE_V as FG_MAX_AMPLITUDE_V
 from fg_profiles import MAX_FREQUENCY_HZ as FG_MAX_FREQUENCY_HZ
 from fg_profiles import MAX_OFFSET_V as FG_MAX_OFFSET_V
 from fg_profiles import MIN_FREQUENCY_HZ as FG_MIN_FREQUENCY_HZ
+from rigol_dm858e import driver as dmm_driver
 from microhil.driver import AOUT_MAX_MV
 from picoscope2000.common import VOLTAGE_RANGE_CODES as PICO_VOLTAGE_RANGE_CODES
 from scope_steps import CHECK_FIELD as SCOPE_CHECK_FIELD
@@ -184,6 +185,13 @@ BATTSIM_ACTIONS = {
 }
 BATTSIM_READ_ACTIONS = {"BS_CELL_READ", "BS_STACK_READ"}
 
+# Multimeter (device-driver/rigol_dm858e, 1.1.0). Je Messgroesse eine Lese-Aktion mit fester Einheit: sie
+# scheitert, wenn das Geraet gerade etwas anderes misst.
+DMM_ACTIONS = dict(dmm_driver.ACTION_LABELS)
+DMM_READ_ACTIONS = set(dmm_driver.READ_ACTIONS)
+DMM_READ_CHECK_FIELD = {code: f"dmm_{quantity}" for code, quantity in dmm_driver.READ_ACTIONS.items()}
+DMM_CHECK_FIELD_LABELS = {f"dmm_{key}": name for key, (name, _unit, _f) in dmm_driver.QUANTITIES.items()}
+
 # J-Link (Verbund V3, PI-31 a; lab_gui/jlink_service.py). Laeuft nicht ueber den DeviceWorker,
 # sondern ueber den JLinkService; "Firmware flashen" traegt die Datei in TestStep.file_path.
 JLINK_ACTIONS = {
@@ -233,12 +241,18 @@ def battsim_step_detail(step) -> str:
         parts.append(f"{step.value:g} V")
     return ", ".join(parts) or "–"
 
+
+def dmm_step_detail(step) -> str:
+    """Kurzbeschreibung eines Multimeter-Schritts fuer Statuszeile und Laufbericht: nur die Bereichsstufe."""
+    return tr("Stufe {n}", n=int(round(step.value))) if step.action == dmm_driver.RANGE_ACTION else "–"
+
+
 # Vereinigung aller Lese-Aktionen ueber alle Geraetearten -- Aktionscodes
 # sind global eindeutig (je Praefix HIL_/PICO_), ein Kind-Check zusaetzlich
 # zur Codepruefung ist daher nicht noetig (siehe testcase_runner.py:
 # on_action_completed/_finish_step).
 READ_ACTIONS = (HIL_READ_ACTIONS | PICO_READ_ACTIONS | BATTSIM_READ_ACTIONS | UDS_READ_ACTIONS | XCP_READ_ACTIONS
-                | SCOPE_READ_ACTIONS)
+                | SCOPE_READ_ACTIONS | DMM_READ_ACTIONS)
 
 # Arbiträrsignal-Aktionscode je Geraeteart -> Liste der Aktionscodes, die als
 # Zielgroesse (das tatsaechlich modulierte Sollwert-Kommando) waehlbar sind.
@@ -294,6 +308,7 @@ DEVICE_ACTIONS = {
     "scpiscope": dict(SCOPE_ACTIONS),
     "fg": FG_ACTIONS,
     "battsim": BATTSIM_ACTIONS,
+    "dmm": DMM_ACTIONS,
     "jlink": JLINK_ACTIONS,
     "uds": UDS_ACTIONS,
     "xcp": XCP_ACTIONS,
@@ -309,6 +324,7 @@ DEVICE_KIND_LABELS = {
     "scpiscope": "Oszilloskop (LAN)",
     "fg": "Funktionsgenerator",
     "battsim": "Batterie-Simulator",
+    "dmm": "Multimeter",
     "jlink": "J-Link",
     "uds": "Prüfling (UDS)",
     "xcp": "Prüfling (XCP)",
@@ -366,6 +382,7 @@ VALUELESS_ACTIONS = {
     *UDS_ACTIONS,
     *XCP_ACTIONS,
     *SCOPE_ACTIONS,
+    *(code for code in DMM_ACTIONS if code != dmm_driver.RANGE_ACTION),
 }
 
 # Einheit/Min/Max fuer das Wert-Feld je Aktionscode (Einheiten sind
@@ -433,6 +450,8 @@ ACTION_VALUE_RANGE: dict[str, tuple[str, float, float]] = {
     **{code: ("", 0, 0) for code in UDS_ACTIONS},
     **{code: ("", 0, 0) for code in XCP_ACTIONS},
     **{code: ("", 0, 0) for code in SCOPE_ACTIONS},
+    **{code: ("", 0, 0) for code in DMM_ACTIONS},
+    dmm_driver.RANGE_ACTION: ("", 1, dmm_driver.MAX_RANGE_INDEX),
 }
 
 # Kontrollfluss-Schritttypen (Ablaufsteuerung) neben dem normalen
@@ -462,6 +481,8 @@ V6_STEP_TYPES = {"await_release"}
 # Format 7 (1.0.1, PI-76 a): Abbruch-Block -- eine aeltere Version liefe ihn als normale Schritte mit bzw. liesse
 # ihn beim Abbruch weg und schaltete alles ab; sie lehnt die Datei mit Meldung ab.
 V7_STEP_TYPES = {"on_abort"}
+# Format 8 (1.1.0): Multimeter-Schritte -- eine aeltere Version kennt die Geraeteart nicht.
+V8_ACTIONS = set(DMM_ACTIONS)
 # "monitor" (0.63.0, FT-7): Block "Ueberwachen … Ende" -- zeitbezogene Pruefung (timing_checks.py) ueber die
 # Schritte im Block; Quelle in den cond_*-Feldern (wie eine Messwert-Bedingung), Art/Grenzen in params["monitor"]
 # "on_abort" (1.0.1, PI-76 a): Block "Abbruch-Block … Ende" -- laeuft NICHT im normalen Ablauf, sondern nur bei
@@ -499,6 +520,7 @@ COND_FIELD_UNITS = {
     "bs_cell": "V", "bs_stack": "V",
     # Kennwert eines Oszilloskop-Warteschritts: Einheit je Kennwert (V, s, Hz, %), siehe check_unit()
     SCOPE_CHECK_FIELD: "",
+    **{f"dmm_{key}": unit for key, (_name, unit, _f) in dmm_driver.QUANTITIES.items()},
 }
 COND_FIELD_LABELS = {"voltage": "Spannung", "current": "Strom", "power": "Leistung"}
 
@@ -546,6 +568,8 @@ CHECK_FIELD_SYMBOLS = {
     "voltage": "U", "current": "I", "power": "P", "hil_ain": "AIN", "hil_in": "IN",
     "pico_vmax": "VMAX", "pico_vmin": "VMIN", "pico_vpp": "VPP", "pico_vrms": "VRMS",
     "bs_cell": "UZ", "bs_stack": "US", "uds_value": "DID", "xcp_value": "XCP", SCOPE_CHECK_FIELD: "Oszi",
+    "dmm_voltage": "U", "dmm_current": "I", "dmm_resistance": "R", "dmm_frequency": "f", "dmm_period": "T",
+    "dmm_capacitance": "C", "dmm_temperature": "ϑ",
 }
 
 # Aktuelle Testablauf-Dateiversion (siehe save_steps/load_steps). Version 1
@@ -557,7 +581,9 @@ CHECK_FIELD_SYMBOLS = {
 # Bestaetigung sonst still aus. Version 5 (1.0.1, PI-72 a): wie 4, nur mit Oszilloskop-Schritten (V5_ACTIONS).
 # Version 6 (1.0.1, PI-74 a): wie 5, nur mit "Warten auf Freigabe" (V6_STEP_TYPES).
 # Version 7 (1.0.1, PI-76 a): wie 6, nur mit Abbruch-Block (V7_STEP_TYPES).
-FILE_FORMAT_VERSION = 7
+# Version 8 (1.1.0): wie 7, nur mit Multimeter-Schritten (V8_ACTIONS).
+FILE_FORMAT_VERSION = 8
+_V7 = 7
 _V6 = 6
 _V5 = 5
 _V4 = 4
@@ -1153,16 +1179,21 @@ def needs_v7(steps: list[TestStep]) -> bool:
     return any(step.step_type in V7_STEP_TYPES for step in steps)
 
 
+def needs_v8(steps: list[TestStep]) -> bool:
+    return any(step.step_type == STEP_TYPE_ACTION and step.action in V8_ACTIONS for step in steps)
+
+
 def testcase_payload(steps: list[TestStep], known_devices: dict | None = None, meta: dict | None = None) -> dict:
     """Dateiinhalt eines Ablaufs (auch fuer REST/Kommandozeile, ohne Datei)."""
-    v7 = needs_v7(steps)
+    v8 = needs_v8(steps)
+    v7 = v8 or needs_v7(steps)
     v6 = v7 or needs_v6(steps)
     v5 = v6 or needs_v5(steps)
     v4 = v5 or needs_v4(steps)
     v3 = v4 or needs_v3(steps, meta)
     payload = {
         "format": "labor-testcase",
-        "version": (FILE_FORMAT_VERSION if v7 else _V6 if v6 else _V5 if v5 else _V4 if v4 else _V3 if v3
+        "version": (FILE_FORMAT_VERSION if v8 else _V7 if v7 else _V6 if v6 else _V5 if v5 else _V4 if v4 else _V3 if v3
                     else _V2),
         "steps": [_step_to_item(step, v3) for step in steps],
         "devices": device_map(steps, known_devices or {}),
@@ -1298,14 +1329,16 @@ def save_block(steps: list[TestStep], name: str, path: Path, known_devices: dict
     # Bausteine bleiben Format 1; Felder aus v3 nur, wenn ein Schritt sie traegt (aeltere Versionen
     # koennten den Baustein dann nicht laden, aber auch nichts damit anfangen)
     steps = [replace(step, link={}) for step in steps]   # Bausteine sind flach (keine Verknuepfung in sich)
-    v7 = needs_v7(steps)   # PI-76 a: Abbruch-Block -> Format 6
+    v8 = needs_v8(steps)   # Multimeter -> Format 7
+    v7 = v8 or needs_v7(steps)   # PI-76 a: Abbruch-Block -> Format 6
     v6 = v7 or needs_v6(steps)   # PI-74 a: Warten auf Freigabe -> Format 5
     v5 = v6 or needs_v5(steps)   # PI-72 a: Oszilloskop-Schritte -> Format 4
     v4 = v5 or needs_v4(steps)   # PI-71 a: Bestaetigung/Warten seit -> Format 3, aeltere Versionen lehnen ab
     v3 = v4 or needs_v3(steps)
     payload = {
         "format": "labor-testcase-block",
-        "version": BLOCK_FILE_FORMAT_VERSION + (5 if v7 else 4 if v6 else 3 if v5 else 2 if v4 else 1 if v3 else 0),
+        "version": BLOCK_FILE_FORMAT_VERSION + (
+            6 if v8 else 5 if v7 else 4 if v6 else 3 if v5 else 2 if v4 else 1 if v3 else 0),
         "name": name,
         "steps": [_step_to_item(step, v3) for step in steps],
         "devices": device_map(steps, known_devices or {}),
@@ -1316,7 +1349,7 @@ def save_block(steps: list[TestStep], name: str, path: Path, known_devices: dict
 def load_block(path: Path) -> tuple[str, list[TestStep]]:
     data = json.loads(path.read_text(encoding="utf-8"))
     version = int(data.get("version", 0))
-    if version > BLOCK_FILE_FORMAT_VERSION + 5:
+    if version > BLOCK_FILE_FORMAT_VERSION + 6:
         raise ValueError(
             tr(
                 "Baustein-Datei stammt aus einer neueren Programmversion "

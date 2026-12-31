@@ -39,7 +39,7 @@ import time
 from PySide6.QtCore import QObject, Slot
 
 from field_catalog import (
-    DEFAULT_STALE_TIMEOUT_S, FIELD_DEFS, LOAD_MODE_SHORT, STATE_ONLY_KINDS, kind_stale_timeout_s,
+    DEFAULT_STALE_TIMEOUT_S, DMM_SIGNAL_FIELDS, FIELD_DEFS, LOAD_MODE_SHORT, STATE_ONLY_KINDS, kind_stale_timeout_s,
 )
 from i18n import tr
 from lease_table import LeaseTable
@@ -363,6 +363,17 @@ class LiveState(QObject):
             fields[f"cell{n}_on"] = _flag(cell.get("enabled"))
             fields[f"cell{n}_status"] = cell.get("status_name") or None
         self._write(device_id, **fields)
+
+    @Slot(str, object)
+    def on_dmm_state(self, device_id: str, state: dict) -> None:
+        """Multimeter (1.1.0): nur das Feld der aktuellen Messgroesse traegt einen Wert, die uebrigen sind leer --
+        sonst stuende neben einem Widerstand noch die Spannung von vorhin."""
+        fields: dict = {key: None for key in DMM_SIGNAL_FIELDS}
+        fields[state["quantity"]] = state.get("value")
+        auto = state.get("range_auto")
+        self._write(device_id, **fields, function=state["function"], overload=int(bool(state.get("overload"))),
+                    range=state.get("range"), range_auto=None if auto is None else int(bool(auto)),
+                    speed=state.get("speed"), model=state.get("model"))
 
     # -- Sperrzustand --------------------------------------------------------
 

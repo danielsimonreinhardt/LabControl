@@ -211,6 +211,21 @@ Nach einer Erfassung über den MCP-Server bleibt das Oszilloskop gestoppt und
 zeigt die Erfassung an. *Das UNI-T ist bisher nur mit dem Simulator getestet,
 das R&S RTB2002 am echten Gerät.*
 
+### Multimeter (Rigol DM858E, DM858)
+
+1. Am Multimeter eine **feste IP-Adresse** einstellen (oder im Router
+   reservieren). Sie ist zugleich seine Kennung in LabControl.
+2. **Einstellungen → Geräte → „Multimeter im Netzwerk (Rigol DM858/DM858E)“**:
+   Adresse eintragen, mehrere durch Komma getrennt.
+
+Die Sektion zeigt den Messwert und stellt **Messfunktion**, **Messbereich**
+und **Geschwindigkeit** ein. „OL“ heißt: Bereich überschritten oder Eingang
+offen. Umschalten am Gerät geht weiter, die Anzeige zieht nach.
+
+Vor dem Umschalten auf Strom die Messleitungen prüfen: In den Strombuchsen
+ist das Multimeter fast ein Kurzschluss. Presets schalten es nie um.
+*Bisher nur mit dem Simulator getestet.*
+
 ### Batterie-Simulator (14 Zellen, über CAN)
 
 Der Simulator hat keinen eigenen USB-Anschluss, er hängt an einem
@@ -520,7 +535,8 @@ späterer Schritt auslöst (z. B. Einschalten mit 12 V):
     trotzdem; danach werden zur Sicherheit die Geräte abgeschaltet, die
     der Ablauf schaltet (Standard-Abschaltung).
   - Sicherheitsabschaltung und ALLE AUS führen den Block nicht aus.
-  - Abläufe mit Abbruch-Block speichert LabControl im Format 7.
+  - Abläufe mit Abbruch-Block speichert LabControl im Format 7,
+    Abläufe mit Multimeter-Schritten im Format 8.
 
 **Beim Abbruch aus** (unten neben dem Report-Knopf): zeigt, was ein Abbruch
 abschaltet. Ohne Abbruch-Block sind das die Geräte, die der Ablauf schaltet
@@ -855,8 +871,8 @@ erfüllt sein:
    Lesen tokenfrei erlaubt ist — und nur als Kopfzeile
    (`Authorization: Bearer …`), nie in der Adresse.
 2. **Steuern** ist beim Gerät in der Tabelle angehakt (setzt „Lesen“ voraus).
-   Möglich ist das für Last, Netzteil, microHIL, Funktionsgenerator und
-   Batterie-Simulator; CAN und
+   Möglich ist das für Last, Netzteil, microHIL, Funktionsgenerator,
+   Batterie-Simulator und Multimeter; CAN und
    Oszilloskop lassen sich nicht fernsteuern (zum Oszilloskop siehe „Messen“ unten).
 3. Der Aufrufer **darf steuern**. Das sind genau drei:
    - der gekoppelte Verbund-Partner (siehe „Verbund“),

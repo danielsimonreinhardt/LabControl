@@ -33,11 +33,14 @@ from battsim.driver import CELL_COUNT as BATTSIM_CELL_COUNT
 from battsim.driver import MAX_CELL_VOLTAGE_V as BATTSIM_MAX_CELL_VOLTAGE_V
 from fg_profiles import (FG_PARAM_ACTION_LABELS, FG_PARAM_ACTIONS, FG_PARAM_VALUE_RANGE, MAX_AMPLITUDE_V,
                          MAX_FREQUENCY_HZ, MAX_OFFSET_V, MIN_FREQUENCY_HZ)
+from rigol_dm858e import driver as dmm_driver
 from microhil.driver import AOUT_COUNT, AOUT_MAX_MV, OUT_COUNT, RELAY_COUNT
 
 # Geraetearten, die ueberhaupt fernsteuerbar sind. CAN und Oszilloskop bleiben
 # bewusst draussen (siehe Modul-Docstring).
-CONTROL_KINDS = ("load", "psu", "hil", "fg", "battsim")
+CONTROL_KINDS = ("load", "psu", "hil", "fg", "battsim", "dmm")
+# davon mit Ausgang ("Aus bei Verbindungsverlust"); das Multimeter misst nur
+OUTPUT_KINDS = ("load", "psu", "hil", "fg", "battsim")
 # Geraetearten, die sich ueber Netzwerk/MCP flashen lassen (1.0.9, device_flash.FLASHABLE_KINDS)
 FLASH_KINDS = ("battsim",)
 # Geraetearten mit Erfassungen ueber Netzwerk/MCP (scope_api, Haekchen "Messen").
@@ -152,6 +155,20 @@ REMOTE_ACTIONS: dict[str, dict[str, RemoteAction]] = {
            note="aendert nichts; Istwert der Zelle in 'reading' (V)"),
         _a("BS_STACK_READ", "Stapelspannung lesen", "V", reads=True,
            note="aendert nichts; Istwert in 'reading' (V)"),
+    )},
+    # Multimeter (1.1.0): hat keinen Ausgang. Lesen loest eine neue Messung aus und scheitert, wenn das Geraet
+    # eine andere Messgroesse misst oder ueberlaeuft (dmm_driver.read_quantity).
+    "dmm": {a.code: a for a in (
+        *(_a(code, dmm_driver.ACTION_LABELS[code]) for code in dmm_driver.FUNCTION_ACTIONS),
+        _a(dmm_driver.RANGE_AUTO_ACTION, dmm_driver.ACTION_LABELS[dmm_driver.RANGE_AUTO_ACTION]),
+        _a(dmm_driver.RANGE_ACTION, dmm_driver.ACTION_LABELS[dmm_driver.RANGE_ACTION], "", 1,
+           dmm_driver.MAX_RANGE_INDEX, True,
+           note="Stufe der aktuellen Messfunktion, z. B. bei DCV 1 = 100 mV ... 5 = 1000 V"),
+        *(_a(code, dmm_driver.ACTION_LABELS[code], note="nur DCV, DCI, RES, FRES")
+          for code in dmm_driver.SPEED_ACTIONS),
+        *(_a(code, dmm_driver.ACTION_LABELS[code], dmm_driver.QUANTITIES[quantity][1], reads=True,
+             note=f"loest eine Messung aus; Messwert in 'reading' ({dmm_driver.QUANTITIES[quantity][1]})")
+          for code, quantity in dmm_driver.READ_ACTIONS.items()),
     )},
 }
 

@@ -877,6 +877,11 @@ class TimelineTab(QWidget):
         self._append(device_id, "voltage", voltage)
         self._append(device_id, "current", current)
 
+    @Slot(str, object)
+    def update_dmm(self, device_id: str, state: dict) -> None:
+        if state.get("value") is not None:
+            self._append(device_id, state["quantity"], float(state["value"]))
+
     def _append(self, device_id: str, field_key: str, value: float) -> None:
         series = self._series.get(signal_key(device_id, field_key))
         if series is None:

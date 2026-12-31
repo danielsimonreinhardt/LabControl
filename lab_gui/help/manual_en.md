@@ -203,6 +203,21 @@ After an acquisition through the MCP server the oscilloscope stays stopped
 and shows that acquisition. *The UNI-T is tested with the simulator only so
 far, the R&S RTB2002 on the real device.*
 
+### Multimeter (Rigol DM858E, DM858)
+
+1. Give the multimeter a **fixed IP address** (or reserve one in the router).
+   The address is also its identifier in LabControl.
+2. **Settings → Devices → "Network multimeters (Rigol DM858/DM858E)"**: enter
+   the address, several separated by commas.
+
+The section shows the reading and sets **function**, **range** and **speed**.
+"OL" means range exceeded or input open. Switching on the device itself still
+works, the display follows.
+
+Check the test leads before switching to current: in the current sockets the
+multimeter is almost a short circuit. Presets never switch it.
+*Tested with the simulator only so far.*
+
 ### Battery simulator (14 cells, over CAN)
 
 The simulator has no USB connection of its own; it sits on a CAN interface
@@ -495,7 +510,8 @@ The "+" menu additionally offers:
     afterwards the devices switched by the sequence are turned off for
     safety (standard shutdown).
   - Safety shutdown and ALL OFF do not run the block.
-  - Sequences with an abort block are saved in format 7.
+  - Sequences with an abort block are saved in format 7, sequences with
+    multimeter steps in format 8.
 
 **Off on abort** (bottom, next to the report button): shows what an abort
 turns off. Without an abort block these are the devices the sequence

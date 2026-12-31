@@ -396,6 +396,7 @@ def make_fake_worker():
         device_removed = Signal(str, str)
         load_measurement = Signal(str, float, float, float)
         psu_measurement = Signal(str, float, float, bool)
+        dmm_state = Signal(str, object)
         load_input_state = Signal(str, bool)
         psu_output_state = Signal(str, bool)
         action_completed = Signal(bool, str, float)

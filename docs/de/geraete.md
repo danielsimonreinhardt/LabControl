@@ -1,13 +1,14 @@
 # Geräte einrichten
 
 LabControl findet die meisten Geräte von selbst, sobald sie per USB stecken. Geräte ohne sichere Erkennung –
-LAN-Oszilloskope, CAN-Interfaces, J-Link, Prüfling – trägst du in den **Einstellungen** ein.
+LAN-Oszilloskope, Multimeter, CAN-Interfaces, J-Link, Prüfling – trägst du in den **Einstellungen** ein.
 
 ```mermaid
 flowchart LR
   USB["USB-Seriell<br/>Netzteil, Last,<br/>Funktionsgenerator, microHIL"] -- "automatisch,<br/>alle 3 s" --> W["Geräte-Worker"]
   PICO["PicoScope USB"] -- "USB-Präsenz" --> W
   SCPI["Oszilloskop im LAN"] -- "IP eintragen,<br/>Prüfung alle 10 s" --> W
+  DMM["Multimeter im LAN"] -- "IP eintragen,<br/>Versuch alle 5 s" --> W
   CAN["CAN-Interface"] -- "Einstellungen → CAN-Bus" --> W
   BS["Batterie-Simulator"] -- "Gerät am Bus" --> CAN
   JL["J-Link"] -- "Einstellungen → Geräte" --> JS["J-Link-Dienst"]
@@ -27,6 +28,7 @@ flowchart LR
 | PicoScope 2204A/2205A | USB | automatisch | `picoscope:…` | ja |
 | UNI-T MSO1000HD | LAN (SCPI) | IP-Adresse eintragen | `scpiscope:<IP>` | ja (MSO1154HD-S) |
 | R&S RTB2002/RTB2004 | LAN (SCPI) | IP-Adresse eintragen | `scpiscope:<IP>` | ja (RTB2002) |
+| Rigol DM858E, DM858 (Multimeter) | LAN (SCPI) | IP-Adresse eintragen | `dmm:<IP>` | nein, nur nachgebildet |
 | microHIL | USB (CDC, zwei Ports) | automatisch | `hil:…` | ja |
 | SEGGER J-Link | USB, J-Link Commander | in den Einstellungen einschalten | `jlink:…` | nein, nur nachgebildet |
 | CAN-Interfaces | Vector, PCAN, SLCAN, SocketCAN | in den Einstellungen eintragen | `can:<Interface>:<Kanal>` | ja |
@@ -60,6 +62,7 @@ flowchart LR
 |---|---|
 | Geräteverwaltung | Gerät entfernen …, Nicht verbundene Geräte löschen, Alle Geräte löschen, Generator suchen … |
 | Oszilloskope im Netzwerk (SCPI) | IP-Adressen der LAN-Oszilloskope, mehrere durch Komma getrennt |
+| Multimeter im Netzwerk (Rigol DM858/DM858E) | IP-Adressen der Multimeter, mehrere durch Komma getrennt |
 | J-Link | J-Link verwenden, Zielbaustein, Schnittstelle, Takt, Seriennummer, J-Link Commander |
 | Geräte-Info | je microHIL die Firmware-Version |
 | Messmittel | Kennung und Kalibrierung je Gerät (siehe [Messmittel](#messmittel)) |
@@ -331,6 +334,40 @@ einer Adresse steckt, erkennt LabControl an der Antwort auf `*IDN?`.
     Geprüft mit Firmware 01.210 und 02.202 über LAN, auch über die Netzwerk-Schnittstelle (MCP). Eigenheiten des Geräts
     und die Prüfung (`tools/check_rs_rtb.py --hardware --address <IP>`) stehen in
     `device-driver/rs_rtb2000/README.md`.
+
+## Multimeter Rigol DM858E (SCPI im Netzwerk)
+
+DM858E und DM858 (5½ Stellen). Angeschlossen über LAN, kein NI-VISA nötig; USB ginge nur mit installiertem VISA.
+
+!!! warning "Noch nicht am echten Gerät geprüft"
+    Geprüft ist bisher nur gegen den Simulator (Stand 1.1.0). Offene Punkte stehen in
+    `device-driver/rigol_dm858e/README.md`.
+
+**Einrichten:**
+
+1. Am Multimeter eine **feste IP-Adresse** vergeben (oder im Router reservieren). Sie ist die Kennung (`dmm:<IP>`).
+2. **Einstellungen → Geräte → Multimeter im Netzwerk (Rigol DM858/DM858E)**: IP eintragen, mehrere durch Komma.
+3. LabControl versucht es alle 5 s. Meldet sich das Gerät, erscheint die Kachel.
+
+**Kachel „Multimeter“:**
+
+| Feld | Bedeutung |
+|---|---|
+| große Zahl | Messwert mit passendem Vorsatz (mV, kΩ, µF); **OL** = Bereich überschritten oder Eingang offen |
+| Messfunktion | Gleich-/Wechselspannung, Gleich-/Wechselstrom, Widerstand 2-/4-Draht, Kapazität, Frequenz, Periodendauer, Durchgang, Diode, Temperatur |
+| Messbereich | automatisch oder fest; beim DM858E bis 3 A und 1 mF, beim DM858 bis 10 A und 10 mF |
+| Geschwindigkeit | Schnell, Mittel, Langsam (genauer); nur Gleichspannung, Gleichstrom, Widerstand |
+
+- Umschalten am Gerät geht weiter, die Kachel zieht nach.
+- Verlauf und Aufzeichnung führen je Messgröße eine eigene Kurve: Kapazität in nF, Periodendauer in ms.
+- Den Fühlertyp für Temperatur stellst du am Gerät ein.
+
+!!! danger "Vor dem Umschalten auf Strom die Leitungen prüfen"
+    Stecken die Messleitungen in den Strombuchsen, ist das Multimeter fast ein Kurzschluss. LabControl sieht nicht,
+    wo sie stecken. Presets schalten das Multimeter deshalb nie um.
+
+In Testabläufen: siehe [Aktionen](testablaeufe.md), Beispiel **Gleichspannung messen**, dann **Spannung lesen** mit
+Prüfung.
 
 ## microHIL
 
@@ -650,6 +687,7 @@ Unter **Verriegelung Netzteil/Last im Testablauf** legst du mit **+** Paare aus 
 | Funktionsgenerator | alle Ausgänge aus (JDS2915 und MHS-5200A beide, UNI-T AWG1), Signalwerte bleiben |
 | microHIL | Digitalausgänge, Relais, 12-V-Ausgänge aus; Analogausgänge 0 mV, PWM 0 |
 | Batterie-Simulator | Ausgang gesperrt, Senden läuft weiter |
+| Multimeter | nichts, es hat keinen Ausgang |
 | CAN | ein laufender Restbus stoppt |
 | Verbund-Partner | bekommt ebenfalls ALLE AUS (siehe [Verbund](pi-verbund.md#alle-aus-im-verbund)) |
 
