@@ -162,7 +162,7 @@ class PartnerDevices(QObject):
     can_stats = Signal(str, int, int)
     battsim_state = Signal(str, object)
     fg_state = Signal(str, object)
-    dmm_state = Signal(str, object)                # Multimeter (1.1.0), wie device_worker.dmm_state
+    dmm_state = Signal(str, object)                # Multimeter (1.0.14), wie device_worker.dmm_state
     hil_digital_state = Signal(str, list, list)
     hil_relay_state = Signal(str, list)
     hil_analog_input = Signal(str, list)

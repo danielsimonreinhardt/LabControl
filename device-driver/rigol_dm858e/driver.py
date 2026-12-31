@@ -9,7 +9,7 @@ Grundlage: RIGOL "DM858 Series Programming Guide" (PDF in diesem Ordner). Verbin
 Der Treiber ist synchron und blockierend; der DeviceWorker ruft ihn je Gerät aus einem eigenen Thread
 auf, denn eine Messung dauert je nach Funktion und Integrationszeit bis zu einigen Sekunden.
 
-STAND 1.1.0: nur gegen mock.SimulatedInstrument geprüft, NICHT an einem echten Gerät. Offene Punkte
+STAND 1.0.14: nur gegen mock.SimulatedInstrument geprüft, NICHT an einem echten Gerät. Offene Punkte
 stehen in README.md.
 """
 from __future__ import annotations

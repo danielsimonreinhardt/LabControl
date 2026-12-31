@@ -616,7 +616,7 @@ Gleiche Prüfungen und Sicherheitsabschaltung wie im Editor; keine Haltepunkte, 
   Kennung in `params.key`, `duration` = Höchstzeit). Bausteine: Format 5.
 - Format 7 (ab 1.0.1), sobald der Ablauf einen **Abbruch-Block** enthält (`"step_type": "on_abort"` … `"end"`).
   Bausteine: Format 6.
-- Format 8 (ab 1.1.0), sobald der Ablauf Multimeter-Schritte enthält (`device_kind` `dmm`, Aktionen `DMM_…`).
+- Format 8 (ab 1.0.14), sobald der Ablauf Multimeter-Schritte enthält (`device_kind` `dmm`, Aktionen `DMM_…`).
   Bausteine: Format 7.
 - Unbekannte Felder bleiben beim Laden und Speichern erhalten.
 

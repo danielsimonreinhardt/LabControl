@@ -1,6 +1,6 @@
 # Rigol DM858E / DM858 – Tischmultimeter über SCPI
 
-> **Stand 1.1.0: nur gegen den Simulator geprüft, noch nicht an einem echten Gerät.** Grundlage ist der
+> **Stand 1.0.14: nur gegen den Simulator geprüft, noch nicht an einem echten Gerät.** Grundlage ist der
 > „DM858 Series Programming Guide“ (`RIGOL_DM858X_PROG_ANL-EN.pdf`). Offene Punkte: siehe
 > [Am Gerät zu prüfen](#am-gerät-zu-prüfen).
 

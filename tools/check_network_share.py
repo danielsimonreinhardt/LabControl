@@ -569,7 +569,7 @@ def section_remote() -> None:
           not any(c in {"CAN_SEND", "ARB", "PSU_ARB", "HIL_IN_READ", "HIL_AIN_READ"} or c.startswith("PICO_")
                   for a in remote_actions.REMOTE_ACTIONS.values() for c in a))
     reads = {c for a in remote_actions.REMOTE_ACTIONS.values() for c, d in a.items() if d.reads}
-    check("Lese-Aktionen ueber das Netz: nur Batterie-Simulator (1.0.8, IO-131) und Multimeter (1.1.0)",
+    check("Lese-Aktionen ueber das Netz: nur Batterie-Simulator (1.0.8, IO-131) und Multimeter (1.0.14)",
           reads == {"BS_CELL_READ", "BS_STACK_READ"} | set(tm.DMM_READ_ACTIONS), str(sorted(reads)))
     check("Lese-Aktionen sind Lese-Aktionen des Testeditors",
           reads <= set(tm.READ_ACTIONS))

@@ -156,7 +156,7 @@ REMOTE_ACTIONS: dict[str, dict[str, RemoteAction]] = {
         _a("BS_STACK_READ", "Stapelspannung lesen", "V", reads=True,
            note="aendert nichts; Istwert in 'reading' (V)"),
     )},
-    # Multimeter (1.1.0): hat keinen Ausgang. Lesen loest eine neue Messung aus und scheitert, wenn das Geraet
+    # Multimeter (1.0.14): hat keinen Ausgang. Lesen loest eine neue Messung aus und scheitert, wenn das Geraet
     # eine andere Messgroesse misst oder ueberlaeuft (dmm_driver.read_quantity).
     "dmm": {a.code: a for a in (
         *(_a(code, dmm_driver.ACTION_LABELS[code]) for code in dmm_driver.FUNCTION_ACTIONS),

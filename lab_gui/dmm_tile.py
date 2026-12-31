@@ -1,4 +1,4 @@
-"""Kachel "Multimeter" in der Steuerung (Rigol DM858/DM858E, 1.1.0): Messwert, Messfunktion, Messbereich und
+"""Kachel "Multimeter" in der Steuerung (Rigol DM858/DM858E, 1.0.14): Messwert, Messfunktion, Messbereich und
 Messgeschwindigkeit. Die Kachel meldet DMM_*-Aktionscodes (rigol_dm858e.driver), dieselben wie Testablauf,
 Netzwerk und Verbund. Angezeigt wird, was das Geraet zurueckmeldet -- auch eine Umschaltung an der Front."""
 from __future__ import annotations

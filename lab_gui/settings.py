@@ -81,7 +81,7 @@ class Settings(QObject):
     share_config_changed = Signal(dict)
     # Adressen der SCPI-Oszilloskope (IP oder VISA-Adresse), siehe scpi_scopes.
     scpi_scopes_changed = Signal(list)
-    multimeters_changed = Signal(list)   # Adressen der Multimeter (1.1.0), siehe multimeters
+    multimeters_changed = Signal(list)   # Adressen der Multimeter (1.0.14), siehe multimeters
     fg_ports_changed = Signal(dict)   # PI-104 a: Port-Schluessel -> device_id
     # Verbund-Partner (PI-23 a, partner_link.py): kompletter Block wie share_config_changed.
     partner_config_changed = Signal(dict)
@@ -408,7 +408,7 @@ class Settings(QObject):
 
     @property
     def multimeters(self) -> list[str]:
-        """Adressen der Multimeter (Rigol DM858/DM858E, 1.1.0), Form und Regeln wie scpi_scopes."""
+        """Adressen der Multimeter (Rigol DM858/DM858E, 1.0.14), Form und Regeln wie scpi_scopes."""
         stored = self._data.get("multimeters")
         if not isinstance(stored, list):
             return []

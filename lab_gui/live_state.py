@@ -366,7 +366,7 @@ class LiveState(QObject):
 
     @Slot(str, object)
     def on_dmm_state(self, device_id: str, state: dict) -> None:
-        """Multimeter (1.1.0): nur das Feld der aktuellen Messgroesse traegt einen Wert, die uebrigen sind leer --
+        """Multimeter (1.0.14): nur das Feld der aktuellen Messgroesse traegt einen Wert, die uebrigen sind leer --
         sonst stuende neben einem Widerstand noch die Spannung von vorhin."""
         fields: dict = {key: None for key in DMM_SIGNAL_FIELDS}
         fields[state["quantity"]] = state.get("value")

@@ -595,7 +595,7 @@ class DeviceWorker(QObject):
     battsim_connected = Signal(str, bool)
     # device_id, Zustand als dict (siehe _battsim_state_dict), alle POLL_INTERVAL_MS.
     battsim_state = Signal(str, object)
-    # Multimeter (1.1.0, dmm_pool.py): online / Zustand wie rigol_dm858e.driver.DM858.state()
+    # Multimeter (1.0.14, dmm_pool.py): online / Zustand wie rigol_dm858e.driver.DM858.state()
     dmm_connected = Signal(str, bool)
     dmm_state = Signal(str, object)
 
@@ -939,7 +939,7 @@ class DeviceWorker(QObject):
             self._remove_mock_scpiscope()
             self._dmms.set_simulated(False)
 
-    # -- Multimeter (1.1.0) --------------------------------------------------
+    # -- Multimeter (1.0.14) --------------------------------------------------
 
     @Slot(list)
     def set_multimeters(self, addresses: list) -> None:
@@ -3434,7 +3434,7 @@ class DeviceWorker(QObject):
                          lambda ok, message: self._finish_execute(device_id, kind, action, value, channel, ok,
                                                                   message, 0.0))
             return
-        if kind == "dmm":   # Messung im Thread des Multimeters, meldet danach (1.1.0)
+        if kind == "dmm":   # Messung im Thread des Multimeters, meldet danach (1.0.14)
             self._dmms.run(device_id, action, value,
                            lambda ok, message, reading: self._finish_execute(device_id, kind, action, value, channel,
                                                                              ok, message, reading))

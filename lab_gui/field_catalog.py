@@ -51,7 +51,7 @@ HIL_SIGNAL_FIELDS = {
     **{f"out{n}": (f"Digitalausgang {n}", "") for n in range(1, OUT_COUNT + 1)},
     **{f"rel{n}": (f"Relais {n}", "") for n in range(1, RELAY_COUNT + 1)},
 }
-# Multimeter (1.1.0): je Messgroesse ein eigenes Feld mit fester Einheit -- schaltet das Geraet von Volt auf Ohm
+# Multimeter (1.0.14): je Messgroesse ein eigenes Feld mit fester Einheit -- schaltet das Geraet von Volt auf Ohm
 # um, laeuft die Spannungskurve nicht mit Ohm-Werten weiter.
 DMM_SIGNAL_FIELDS = {key: (name, unit) for key, (name, unit, _factor) in DMM_QUANTITIES.items()}
 KIND_FIELDS = {"load": LOAD_SIGNAL_FIELDS, "psu": PSU_SIGNAL_FIELDS, "hil": HIL_SIGNAL_FIELDS,

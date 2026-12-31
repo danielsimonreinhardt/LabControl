@@ -772,7 +772,7 @@ class SettingsTab(QWidget):
     hide_offline_toggled = Signal(bool)
     can_configs_changed = Signal(list)  # list[dict]: interface/channel/bitrate/serial_baudrate/label/dbc_path
     scpi_scopes_changed = Signal(list)  # list[str]: Adressen der SCPI-Oszilloskope
-    multimeters_changed = Signal(list)  # list[str]: Adressen der Multimeter (1.1.0)
+    multimeters_changed = Signal(list)  # list[str]: Adressen der Multimeter (1.0.14)
     # Nutzer hat die Rueckfrage in _on_reset_devices_clicked bereits mit Ja
     # bestaetigt -- main_window._on_reset_devices_requested fuehrt den
     # eigentlichen Reset aus (DeviceRegistry/Settings kennt dieses Widget
@@ -998,7 +998,7 @@ class SettingsTab(QWidget):
         self._scpi_edit.setPlaceholderText("192.168.1.50")
         self._scpi_edit.editingFinished.connect(self._on_scpi_edited)
         layout.addWidget(self._scpi_edit)
-        # Multimeter (1.1.0): ebenso Adressen von Hand
+        # Multimeter (1.0.14): ebenso Adressen von Hand
         self._dmm_title = QLabel()
         self._dmm_title.setStyleSheet("font-weight: bold;")
         layout.addWidget(self._dmm_title)

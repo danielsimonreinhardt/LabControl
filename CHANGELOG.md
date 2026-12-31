@@ -28,6 +28,49 @@ Semantic Versioning (`lab_gui/version.py`).
 - Hardware: noch nicht. Am DM858E prüfen: Verbindung über LAN, Dauer der Messung je Funktion, Verhalten der Anzeige am
   Gerät, während LabControl misst (Liste in `device-driver/rigol_dm858e/README.md`).
 
+## [1.0.13] – 2026-12-30
+
+### Behoben
+- **Verbund: Alter der Partnerwerte (PI-113 a).** `age_s` einer Partnerkachel (MCP, REST) zählte nur bis zur Abfrage
+  beim Besitzer; die Zeit danach auf diesem Rechner fehlte. Sie zählt jetzt mit, und zwar ab der Antwort des Partners.
+  Bisher begann sie erst, wenn die Oberfläche den Stand verarbeitet hatte: Hing sie, galt ein alter Stand als frisch.
+
+### Geändert
+- **Verbund: nach dem Schalten sofort neu abfragen (PI-113 a).** Nach jeder Bedienung, nach ALLE AUS und nach dem
+  Abschalten einzelner Geräte holt LabControl den Stand des Partners sofort und 0,4 s später noch einmal, statt bis zu
+  1 s zu warten. Wer unmittelbar nach dem Befehl liest, kann trotzdem noch den alten Messwert bekommen.
+
+### Geprüft
+- Mock: `check_partner_link` um Alter, Abfrage nach dem Schalten (Bedienen, ALLE AUS, Fehler) und Beenden erweitert,
+  dazu alle übrigen Prüfungen unter Windows.
+- Hardware, Nachtrag zu 1.0.12: Das Nachkopieren des Logs auf das echte Netzlaufwerk ist am Pi nachgewiesen. Ein
+  mitten im Stück abgebrochenes Anhängen wurde fortgesetzt, die Kopie ist bytegleich und ohne Doppel.
+
+## [1.0.12] – 2026-12-29
+
+### Geändert
+- **Log immer lokal, Kopie auf dem Netzlaufwerk (Nutzerwunsch).** Bisher schrieb LabControl `labdash.log` und
+  `share_access.log` direkt aufs Netzlaufwerk und nur ersatzweise lokal; was während eines Ausfalls lokal landete,
+  kam nie aufs Netzlaufwerk. Anlass: Am 28./29.12. lehnte das Netzlaufwerk jedes Schreiben ab.
+  - Geschrieben wird immer in die lokale Datei im Datenordner. Sie bleibt dort, rotiert bei 2 MB mit 10 älteren
+    Dateien (Zugriffsprotokoll 1 MB, 3 ältere).
+  - Ein eigener Thread hängt jede Minute und beim Beenden das Neue an die Datei auf dem Netzlaufwerk an
+    (`log_copy.py`), in Stücken von 64 KB. Nach einem Ausfall wird der Rückstand nachgeholt, auch über einen Neustart hinweg.
+  - Bricht das Anhängen mittendrin ab, setzt LabControl an der richtigen Stelle fort: Es fehlt keine Zeile, und
+    keine steht doppelt da.
+  - Läuft neben dem Fenster eine Kommandozeile, kopiert nur die Instanz mit der Sperre. Die Sperre wird deshalb beim
+    Beenden erst nach dem Log freigegeben.
+  - Beim ersten Start mit dieser Version kommen auch die alten lokalen Logdateien aufs Netzlaufwerk. Ihre Zeilen stehen
+    dort dann hinter neueren.
+- Einstellungen → Allgemein zeigt, ob die Kopie aktuell ist, sonst den Grund.
+
+### Geprüft
+- Mock: `check_app_logging` neu geschrieben (Anhängen, Rotation lokal und am Ziel, Ausfall, Abbruch mitten in der
+  Zeile, Neustart, Rückstand, hängendes Netzlaufwerk, Sperre), dazu alle übrigen Prüfungen unter Windows.
+- Hardware: am PC mit dem gestörten Netzlaufwerk (es lehnte Schreiben mit Windows-Fehler 112 ab): lokal alle Zeilen da,
+  kein Aufruf wartet, Status nennt den Grund. Offen: Nachkopieren auf das echte Netzlaufwerk, wenn es wieder schreibt,
+  und der Betrieb am Pi.
+
 ## [1.0.11] – 2026-12-17
 
 ### Behoben

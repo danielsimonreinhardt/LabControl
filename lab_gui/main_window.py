@@ -404,7 +404,7 @@ class MainWindow(QMainWindow):
         self._worker.battsim_state.connect(self.control_tab.set_battsim_state)
         self._worker.battsim_state.connect(self._live_state.on_battsim_state)
         self._worker.set_battsim_voltage_limits(self._settings.battsim_voltage_limits)
-        # Multimeter (1.1.0)
+        # Multimeter (1.0.14)
         self._worker.dmm_connected.connect(self._on_dmm_connected)
         for slot in (self.dashboard.update_dmm, self.control_tab.set_dmm_state, self.timeline_tab.update_dmm,
                      self._recorder.on_dmm_state, self._live_state.on_dmm_state):

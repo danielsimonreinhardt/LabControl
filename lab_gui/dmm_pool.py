@@ -1,4 +1,4 @@
-"""Multimeter im DeviceWorker (Rigol DM858/DM858E, 1.1.0): verbinden, zyklisch messen, Aktionen ausfuehren.
+"""Multimeter im DeviceWorker (Rigol DM858/DM858E, 1.0.14): verbinden, zyklisch messen, Aktionen ausfuehren.
 
 Eine Messung dauert je nach Funktion bis zu einigen Sekunden, und eine tote Adresse blockiert bis zum Timeout.
 Deshalb hat jedes Geraet seinen eigenen Thread (ThreadPoolExecutor mit einem Arbeiter): Ein-/Ausgabe laeuft nur

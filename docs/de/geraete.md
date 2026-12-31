@@ -340,7 +340,7 @@ einer Adresse steckt, erkennt LabControl an der Antwort auf `*IDN?`.
 DM858E und DM858 (5½ Stellen). Angeschlossen über LAN, kein NI-VISA nötig; USB ginge nur mit installiertem VISA.
 
 !!! warning "Noch nicht am echten Gerät geprüft"
-    Geprüft ist bisher nur gegen den Simulator (Stand 1.1.0). Offene Punkte stehen in
+    Geprüft ist bisher nur gegen den Simulator (Stand 1.0.14). Offene Punkte stehen in
     `device-driver/rigol_dm858e/README.md`.
 
 **Einrichten:**

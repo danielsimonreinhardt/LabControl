@@ -3389,7 +3389,7 @@ class ControlTab(QWidget):
             section = JLinkControlGroup(device_id, label)
             section.action_requested.connect(self.jlink_action_requested)
         elif kind == "dmm":
-            from dmm_tile import DmmControlGroup   # Multimeter (1.1.0)
+            from dmm_tile import DmmControlGroup   # Multimeter (1.0.14)
             section = DmmControlGroup(device_id, label)
         elif kind == "xcp":
             from xcp_tile import XcpControlGroup   # Pruefling XCP (FT-10, 0.64.3)

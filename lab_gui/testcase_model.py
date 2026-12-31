@@ -185,7 +185,7 @@ BATTSIM_ACTIONS = {
 }
 BATTSIM_READ_ACTIONS = {"BS_CELL_READ", "BS_STACK_READ"}
 
-# Multimeter (device-driver/rigol_dm858e, 1.1.0). Je Messgroesse eine Lese-Aktion mit fester Einheit: sie
+# Multimeter (device-driver/rigol_dm858e, 1.0.14). Je Messgroesse eine Lese-Aktion mit fester Einheit: sie
 # scheitert, wenn das Geraet gerade etwas anderes misst.
 DMM_ACTIONS = dict(dmm_driver.ACTION_LABELS)
 DMM_READ_ACTIONS = set(dmm_driver.READ_ACTIONS)
@@ -481,7 +481,7 @@ V6_STEP_TYPES = {"await_release"}
 # Format 7 (1.0.1, PI-76 a): Abbruch-Block -- eine aeltere Version liefe ihn als normale Schritte mit bzw. liesse
 # ihn beim Abbruch weg und schaltete alles ab; sie lehnt die Datei mit Meldung ab.
 V7_STEP_TYPES = {"on_abort"}
-# Format 8 (1.1.0): Multimeter-Schritte -- eine aeltere Version kennt die Geraeteart nicht.
+# Format 8 (1.0.14): Multimeter-Schritte -- eine aeltere Version kennt die Geraeteart nicht.
 V8_ACTIONS = set(DMM_ACTIONS)
 # "monitor" (0.63.0, FT-7): Block "Ueberwachen … Ende" -- zeitbezogene Pruefung (timing_checks.py) ueber die
 # Schritte im Block; Quelle in den cond_*-Feldern (wie eine Messwert-Bedingung), Art/Grenzen in params["monitor"]
@@ -581,7 +581,7 @@ CHECK_FIELD_SYMBOLS = {
 # Bestaetigung sonst still aus. Version 5 (1.0.1, PI-72 a): wie 4, nur mit Oszilloskop-Schritten (V5_ACTIONS).
 # Version 6 (1.0.1, PI-74 a): wie 5, nur mit "Warten auf Freigabe" (V6_STEP_TYPES).
 # Version 7 (1.0.1, PI-76 a): wie 6, nur mit Abbruch-Block (V7_STEP_TYPES).
-# Version 8 (1.1.0): wie 7, nur mit Multimeter-Schritten (V8_ACTIONS).
+# Version 8 (1.0.14): wie 7, nur mit Multimeter-Schritten (V8_ACTIONS).
 FILE_FORMAT_VERSION = 8
 _V7 = 7
 _V6 = 6

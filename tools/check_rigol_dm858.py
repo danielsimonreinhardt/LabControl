@@ -1,4 +1,4 @@
-"""Prueft das Multimeter Rigol DM858E/DM858 (1.1.0): Treiber, Simulator und Einbindung in LabControl.
+"""Prueft das Multimeter Rigol DM858E/DM858 (1.0.14): Treiber, Simulator und Einbindung in LabControl.
 
 - driver   -- Treiber gegen den Simulator (SCPI-Ebene): Kennung, Funktionen, Bereiche, Ueberlauf, Einheiten,
               abgelehnte Werte, Umschalten am Geraet waehrend der Messung, Adressen
